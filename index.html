@@ -194,6 +194,7 @@
       .level-two-intro-screen .eyebrow { margin-bottom: 6px; font-size: 9px; letter-spacing: 2px; }
       .level-two-intro-screen h1 { max-width: none; font-size: 30px; line-height: 1; white-space: nowrap; }
       .level-two-intro-screen h1 br { display: none; }
+      .level-three-intro-screen h1 { white-space: normal; }
       .level-two-intro-screen .subtitle { max-width: none; margin: 8px 0 10px; font-size: 12px; line-height: 1.35; }
       .level-two-intro-screen .intro-actions { gap: 6px; }
       .level-two-intro-screen .start-button, .level-two-intro-screen .end-button { min-height: 36px; padding: 0 10px; font-size: 10px; }
@@ -273,6 +274,17 @@
           </div>
         </div>
       </div>
+      <div class="title-screen level-two-intro-screen level-three-intro-screen" id="levelThreeIntro" hidden>
+        <div class="title-copy">
+          <p class="eyebrow">LEVEL 03 · THERMAL DISTORTION CHAMBER</p>
+          <h1>Three passages.<br>One prism.</h1>
+          <p class="subtitle">Select a prism point on the chamber benches, trace its narrow route, and confirm each clear passage. Watch the intersecting woodwork before turning the stalk.</p>
+          <div class="intro-actions">
+            <button class="start-button" id="beginLevelThree" type="button">Enter Level 3 <span aria-hidden="true">&#8594;</span></button>
+            <button class="end-button secondary" id="replayLevelTwo" type="button">Replay Level 2</button>
+          </div>
+        </div>
+      </div>
     </section>
     <footer class="game-footer">
       <div class="controls"><span class="controls-label">Rotate</span><span class="key">&#8592;</span><span class="key">&#8593;</span><span class="key">&#8595;</span><span class="key">&#8594;</span><span>click prism · Space confirm</span></div>
@@ -290,11 +302,14 @@
       const titleScreen = document.getElementById('titleScreen');
       const endScreen = document.getElementById('endScreen');
       const levelTwoIntro = document.getElementById('levelTwoIntro');
+      const levelThreeIntro = document.getElementById('levelThreeIntro');
       const startButton = document.getElementById('startButton');
       const restartButton = document.getElementById('restartButton');
       const nextLevelButton = document.getElementById('nextLevelButton');
       const beginLevelTwoButton = document.getElementById('beginLevelTwo');
       const replayLevelOneButton = document.getElementById('replayLevelOne');
+      const beginLevelThreeButton = document.getElementById('beginLevelThree');
+      const replayLevelTwoButton = document.getElementById('replayLevelTwo');
       const endEyebrow = document.getElementById('endEyebrow');
       const endTitle = document.getElementById('endTitle');
       const endMessage = document.getElementById('endMessage');
@@ -342,7 +357,22 @@
         { id: 'upper', name: 'upper lane', target: lens },
         { id: 'lower', name: 'lower lane', target: { x: 760, y: 574, radius: 22 } }
       ];
-      const state = { screen: 'title', level: 1, corridorIndex: 0, orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, dust: [] };
+      const levelThreeStations = [
+        { id: 'A', x: 390, y: 318, label: 'POINT A' },
+        { id: 'B', x: 820, y: 318, label: 'POINT B' },
+        { id: 'C', x: 760, y: 510, label: 'POINT C' }
+      ];
+      const levelThreeCorridors = [
+        { id: 'northwest', name: 'northwest passage', target: { x: 450, y: 264, radius: 19 } },
+        { id: 'northeast', name: 'northeast passage', target: { x: 785, y: 229, radius: 21 } },
+        { id: 'southeast', name: 'southeast passage', target: { x: 720, y: 534, radius: 19 } }
+      ];
+      const levelThreeObstacles = [
+        { x: 365, y: 430, radius: 24, kind: 'block', name: 'thermal timber stack' },
+        { x: 930, y: 402, radius: 24, kind: 'block', name: 'braced frame' },
+        { x: 505, y: 610, radius: 24, kind: 'block', name: 'drying stock' }
+      ];
+      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, dust: [] };
       let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
@@ -457,6 +487,92 @@
           ctx.beginPath(); ctx.moveTo(361 + string * 22, 94); ctx.lineTo(361 + string * 22, 188); ctx.stroke();
         }
         ctx.fillStyle = '#f0d7a4'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.fillText('SOUNDBOARD RACK', 350, 217);
+      }
+
+      function drawLevelThreeBackground() {
+        const benches = [
+          { x: 220, y: 252, width: 400, label: 'NORTHWEST BENCH' },
+          { x: 640, y: 252, width: 380, label: 'NORTHEAST BENCH' },
+          { x: 350, y: 490, width: 540, label: 'SOUTH BENCH' }
+        ];
+        for (const bench of benches) {
+          const plank = ctx.createLinearGradient(0, bench.y, 0, bench.y + 64);
+          plank.addColorStop(0, '#d7ad72'); plank.addColorStop(.38, '#b27d4b'); plank.addColorStop(1, '#714a31');
+          roundedRect(bench.x, bench.y, bench.width, 64, 5, plank, '#62422c');
+          ctx.fillStyle = 'rgba(255, 231, 184, .3)'; ctx.fillRect(bench.x + 7, bench.y + 6, bench.width - 14, 3);
+          ctx.fillStyle = 'rgba(67, 43, 28, .3)';
+          for (let x = bench.x + 22; x < bench.x + bench.width - 20; x += 74) {
+            ctx.fillRect(x, bench.y + 19, 2, 35);
+            ctx.beginPath(); ctx.arc(x + 11, bench.y + 42, 2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#543925'; ctx.fillRect(bench.x + 30, bench.y + 64, 18, 30); ctx.fillRect(bench.x + bench.width - 48, bench.y + 64, 18, 30);
+          ctx.fillStyle = '#ead3a2'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.fillText(bench.label, bench.x + 16, bench.y + 52);
+        }
+
+        ctx.save(); ctx.translate(618, 329); ctx.rotate(Math.PI / 2);
+        roundedRect(-34, -13, 68, 26, 3, '#986b43', '#63432d');
+        ctx.restore();
+        ctx.save(); ctx.translate(596, 453); ctx.rotate(-Math.PI / 2);
+        roundedRect(-37, -14, 74, 28, 3, '#986b43', '#63432d');
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(239, 213, 165, .62)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(420, 337); ctx.lineTo(570, 393); ctx.lineTo(706, 337); ctx.stroke();
+        ctx.strokeStyle = 'rgba(73, 48, 31, .48)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(420, 337); ctx.lineTo(570, 393); ctx.lineTo(706, 337); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(566, 436); ctx.lineTo(566, 477); ctx.lineTo(713, 477); ctx.lineTo(713, 490); ctx.stroke();
+
+        roundedRect(824, 83, 260, 112, 5, '#a97a4e', '#61442d');
+        ctx.fillStyle = '#d7bd85';
+        for (let row = 0; row < 4; row++) ctx.fillRect(843, 101 + row * 20, 220, 2);
+        ctx.fillStyle = '#f0d7a4'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.fillText('THERMAL STOCK RACK', 840, 211);
+
+        for (const bundle of [{ x: 258, y: 465 }, { x: 938, y: 448 }]) {
+          roundedRect(bundle.x, bundle.y, 72, 22, 9, '#815635', '#d2ad75');
+          ctx.fillStyle = 'rgba(236, 148, 79, .9)'; ctx.fillRect(bundle.x + 12, bundle.y + 3, 5, 16);
+          ctx.fillStyle = 'rgba(140, 202, 215, .9)'; ctx.fillRect(bundle.x + 53, bundle.y + 3, 5, 16);
+          ctx.strokeStyle = 'rgba(245, 224, 185, .8)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(bundle.x + 20, bundle.y + 5); ctx.lineTo(bundle.x + 46, bundle.y + 5); ctx.moveTo(bundle.x + 20, bundle.y + 16); ctx.lineTo(bundle.x + 46, bundle.y + 16); ctx.stroke();
+        }
+        ctx.fillStyle = '#473629'; ctx.fillRect(1010, 382, 18, 86); ctx.fillRect(1000, 375, 38, 12);
+        ctx.strokeStyle = '#9ccbd6'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(1019, 392); ctx.lineTo(1019, 452); ctx.stroke();
+        ctx.fillStyle = '#d8eee4'; ctx.beginPath(); ctx.arc(1019, 392, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e5c992'; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.fillText('WOOD / METAL', 988, 482);
+      }
+
+      function drawLevelThreeInteractionPoints(route, time) {
+        for (let index = 0; index < levelThreeStations.length; index++) {
+          const station = levelThreeStations[index];
+          const selected = index === state.activeStationIndex;
+          const complete = state.completedCorridors[index];
+          const color = complete ? '#a7ed91' : selected ? '#f0c879' : '#9ccbd6';
+          ctx.save();
+          ctx.translate(station.x, station.y);
+          ctx.shadowColor = color; ctx.shadowBlur = selected ? 15 : 7;
+          ctx.fillStyle = '#4d3827'; ctx.strokeStyle = color; ctx.lineWidth = selected ? 3 : 2;
+          ctx.beginPath(); ctx.arc(0, 0, 23 + (selected ? Math.sin(time * .004) * 1.5 : 0), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#467568'; ctx.strokeStyle = '#e5d09c'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(11, 0); ctx.lineTo(0, 13); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = color; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(`${station.label} · ${complete ? 'CLEAR' : selected ? 'SELECTED' : 'CLICK'}`, station.x, station.y + 39);
+        }
+
+        for (let index = 0; index < levelThreeCorridors.length; index++) {
+          const corridor = levelThreeCorridors[index];
+          if (corridor.target === lens) continue;
+          const selected = index === state.activeStationIndex;
+          const complete = state.completedCorridors[index];
+          const color = complete || selected && route.safe ? '#a7ed91' : selected ? '#f0c879' : '#9ccbd6';
+          ctx.save();
+          ctx.shadowColor = color; ctx.shadowBlur = selected ? 14 : 6;
+          ctx.fillStyle = '#4b3929'; ctx.beginPath(); ctx.arc(corridor.target.x, corridor.target.y, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = color; ctx.lineWidth = selected ? 4 : 2; ctx.beginPath(); ctx.arc(corridor.target.x, corridor.target.y, 11, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = color; ctx.beginPath(); ctx.arc(corridor.target.x, corridor.target.y, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = color; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(`PASSAGE ${String.fromCharCode(65 + index)}`, corridor.target.x, corridor.target.y - 22);
+        }
       }
 
       function drawWindow() {
@@ -630,7 +746,8 @@
         const baseMissDistance = Math.hypot(toBaseTarget.x - reflected.x * baseAlongRay, toBaseTarget.y - reflected.y * baseAlongRay);
         const baseAligned = baseAlongRay > 0 && baseMissDistance <= target.radius + 16;
         const inCorridor = alongRay > 0 && missDistance <= thermal.tolerance;
-        const safe = thermal.available && inCorridor && !blocker;
+        const alreadyCleared = state.level === 3 && state.completedCorridors[state.activeStationIndex];
+        const safe = thermal.available && inCorridor && !blocker && !alreadyCleared;
         const distance = blocker ? blocker.distance : maxDistance;
         return {
           incident,
@@ -639,6 +756,7 @@
           target,
           alignmentTarget,
           thermal,
+          alreadyCleared,
           endpoint: { x: rig.x + reflected.x * distance, y: rig.y + reflected.y * distance },
           blocker,
           baseAligned,
@@ -649,12 +767,13 @@
 
       function getCurrentCorridor() {
         if (state.level === 2) return levelTwoCorridors[Math.min(state.corridorIndex, levelTwoCorridors.length - 1)];
+        if (state.level === 3) return levelThreeCorridors[state.activeStationIndex];
         return levelOneCorridor;
       }
 
       function getThermalCorridor(corridor) {
         const baseTarget = corridor.target;
-        if (state.level !== 2) return { target: baseTarget, available: true, tolerance: baseTarget.radius + 16, halfWidth: 22 };
+        if (state.level !== 2) return { target: baseTarget, available: true, tolerance: baseTarget.radius + 16, halfWidth: state.level === 3 ? 14 : 22 };
         const preferredPhase = corridor.id === 'upper' ? 'contraction' : 'expansion';
         const available = state.temperaturePhase === preferredPhase;
         const direction = normalize(baseTarget.x - rig.x, baseTarget.y - rig.y);
@@ -669,10 +788,12 @@
       }
 
       function getActiveSentries() {
+        if (state.level === 3) return [];
         return state.level === 2 ? levelTwoSentries : levelOneSentries;
       }
 
       function getActiveObstacles() {
+        if (state.level === 3) return levelThreeObstacles;
         return state.level === 2 ? levelTwoObstacles : obstacles;
       }
 
@@ -753,7 +874,7 @@
         for (let fret = -3; fret <= 3; fret++) { ctx.beginPath(); ctx.moveTo(-66, fret * 13); ctx.lineTo(66, fret * 13); ctx.stroke(); }
         ctx.restore();
 
-        const corridors = state.level === 2 ? levelTwoCorridors : [levelOneCorridor];
+        const corridors = state.level === 2 ? levelTwoCorridors : state.level === 3 ? levelThreeCorridors : [levelOneCorridor];
         for (const corridor of corridors) drawSafeCorridor(corridor, route.corridor === corridor);
         const beamColor = route.blocker ? '#ff675f' : route.safe ? '#a7ed91' : '#f0c879';
 
@@ -888,30 +1009,38 @@
           drawLevelTwoBackground();
         }
         drawWindow();
-        drawPegboard();
-        drawSmallDetails(time);
-        drawRearBench();
+        if (state.level === 3) drawLevelThreeBackground();
+        else {
+          drawPegboard();
+          drawSmallDetails(time);
+          drawRearBench();
+        }
         drawRig(time, route);
-        drawForegroundBench();
+        if (state.level !== 3) drawForegroundBench();
         drawBenchObstacles(route);
         drawLaneReceivers(route, time);
         drawSentry(route);
         drawBlockedBeam(route);
+        if (state.level === 3) drawLevelThreeInteractionPoints(route, time);
       }
 
       function updateObjective(route = state.currentRoute || getBeamRoute()) {
         levelLabel.textContent = `LEVEL 0${state.level}`;
         orientationLabel.textContent = `PRISM ${state.orientation * 45}°`;
         updateTemperatureIndicator();
-        const progress = state.screen === 'complete' ? 100 : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
+        const completedRoutes = state.completedCorridors.filter(Boolean).length;
+        const progress = state.screen === 'complete' ? 100 : state.level === 3 ? completedRoutes * 100 / 3 + (route.safe ? 8 : 0) : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
         progressFill.style.width = `${progress}%`;
         progressTrack.setAttribute('aria-valuenow', String(progress));
         progressTrack.setAttribute('aria-label', `Level ${state.level} progress`);
-        progressLabel.textContent = state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        progressLabel.textContent = state.level === 3 ? `${state.screen === 'complete' ? 3 : completedRoutes}/3 PASSAGES` : state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
         updateTargetIndicators(route);
         if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
         else if (state.screen === 'failed') objectiveLabel.textContent = 'Beam hit the sentry · restart to try again';
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
+        else if (state.level === 3 && route.alreadyCleared) objectiveLabel.textContent = 'Passage cleared · select another prism point';
+        else if (state.level === 3 && route.safe) objectiveLabel.textContent = `${route.corridor.name} aligned · press Space to confirm`;
+        else if (state.level === 3) objectiveLabel.textContent = `Select point ${levelThreeStations[state.activeStationIndex].id} and align the ${route.corridor.name}`;
         else if (route.safe) objectiveLabel.textContent = state.level === 2 ? `${route.corridor.name} clear · press Space to confirm` : 'Safe corridor found · press Space to confirm';
         else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = `Sentry blocks ${route.blocker.target.lane || 'this route'} · wait for an opening`;
         else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
@@ -1001,6 +1130,19 @@
         const route = getBeamRoute();
         state.currentRoute = route;
         if (route.safe) {
+          if (state.level === 3) {
+            playAudioCue('target');
+            state.completedCorridors[state.activeStationIndex] = true;
+            const nextStation = state.completedCorridors.findIndex(complete => !complete);
+            if (nextStation < 0) {
+              completeLevel();
+              return;
+            }
+            state.activeStationIndex = nextStation;
+            state.currentRoute = getBeamRoute();
+            updateObjective(state.currentRoute);
+            return;
+          }
           if (state.level === 2 && state.corridorIndex === 0) {
             playAudioCue('target');
             state.corridorIndex = 1;
@@ -1028,8 +1170,8 @@
         nextLevelMessage.hidden = true;
         if (result === 'complete') {
           endEyebrow.textContent = `LEVEL 0${state.level} COMPLETE`;
-          endTitle.textContent = state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
-          endMessage.textContent = state.level === 2 ? 'You guided the beam safely through both workshop lanes.' : 'You guided the light through the corridor and past the patrol.';
+          endTitle.textContent = state.level === 3 ? 'Three Passages Cleared' : state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
+          endMessage.textContent = state.level === 3 ? 'You traced all three routes through the thermal chamber.' : state.level === 2 ? 'You guided the beam safely through both workshop lanes.' : 'You guided the light through the corridor and past the patrol.';
         } else {
           endEyebrow.textContent = `LEVEL 0${state.level} FAILED`;
           endTitle.textContent = 'The Sentry Caught the Beam';
@@ -1078,10 +1220,33 @@
         }
         endScreen.hidden = true;
         levelTwoIntro.hidden = false;
+        levelThreeIntro.hidden = true;
         statusLabel.textContent = 'Level 02 · Briefing';
         state.currentRoute = getBeamRoute();
         updateObjective(state.currentRoute);
         beginLevelTwoButton.focus({ preventScroll: true });
+      }
+
+      function showLevelThreeIntro() {
+        state.screen = 'level3-intro';
+        state.level = 3;
+        state.corridorIndex = 0;
+        state.activeStationIndex = 0;
+        state.completedCorridors = [false, false, false];
+        state.orientation = 2;
+        state.angle = state.orientation * Math.PI / 4;
+        state.solved = false;
+        state.selected = false;
+        state.wasRouteSafe = false;
+        state.notificationUntil = 0;
+        routeNotice.hidden = true;
+        endScreen.hidden = true;
+        levelTwoIntro.hidden = true;
+        levelThreeIntro.hidden = false;
+        statusLabel.textContent = 'Level 03 · Chamber briefing';
+        state.currentRoute = getBeamRoute();
+        updateObjective(state.currentRoute);
+        beginLevelThreeButton.focus({ preventScroll: true });
       }
 
       function startLevel(level) {
@@ -1089,12 +1254,15 @@
         state.screen = 'playing';
         state.level = level;
         state.corridorIndex = 0;
+        state.activeStationIndex = 0;
+        state.completedCorridors = [false, false, false];
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
         endScreen.hidden = true;
         levelTwoIntro.hidden = true;
-        statusLabel.textContent = `Level 0${level} · ${level === 2 ? 'Upper lane active' : 'Patrol active'}`;
-        state.orientation = level === 2 ? 2 : 1;
+        levelThreeIntro.hidden = true;
+        statusLabel.textContent = `Level 0${level} · ${level === 2 ? 'Upper lane active' : level === 3 ? 'Chamber active' : 'Patrol active'}`;
+        state.orientation = level === 2 || level === 3 ? 2 : 1;
         state.angle = state.orientation * Math.PI / 4;
         state.solved = false;
         state.selected = false;
@@ -1111,7 +1279,7 @@
         }
         progressFill.style.width = '0%';
         progressTrack.setAttribute('aria-valuenow', '0');
-        progressLabel.textContent = level === 2 ? '0/2 LANES' : '0% · ROUTE';
+        progressLabel.textContent = level === 3 ? '0/3 PASSAGES' : level === 2 ? '0/2 LANES' : '0% · ROUTE';
         routeNotice.hidden = true;
         state.currentRoute = getBeamRoute();
         updateObjective(state.currentRoute);
@@ -1125,17 +1293,24 @@
           showLevelTwoIntro();
           return;
         }
-        nextLevelMessage.textContent = 'Level 3 is not available yet.';
+        if (state.level === 2) {
+          showLevelThreeIntro();
+          return;
+        }
+        nextLevelMessage.textContent = `Level ${state.level + 1} is not available yet.`;
         nextLevelMessage.hidden = false;
       });
       beginLevelTwoButton.addEventListener('click', () => startLevel(2));
       replayLevelOneButton.addEventListener('click', () => startLevel(1));
+      beginLevelThreeButton.addEventListener('click', () => startLevel(3));
+      replayLevelTwoButton.addEventListener('click', () => startLevel(2));
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
       document.getElementById('turnRight').addEventListener('click', () => rotate(1));
 
       window.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && state.screen === 'title') { startLevel(1); return; }
         if (event.key === 'Enter' && state.screen === 'level2-intro') { startLevel(2); return; }
+        if (event.key === 'Enter' && state.screen === 'level3-intro') { startLevel(3); return; }
         if (state.screen !== 'playing') return;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') rotate(-1);
@@ -1148,6 +1323,15 @@
         const bounds = canvas.getBoundingClientRect();
         const x = (event.clientX - bounds.left) / bounds.width * world.width;
         const y = (event.clientY - bounds.top) / bounds.height * world.height;
+        if (state.level === 3) {
+          const stationIndex = levelThreeStations.findIndex(station => Math.hypot(x - station.x, y - station.y) <= 32);
+          if (stationIndex >= 0) {
+            state.activeStationIndex = stationIndex;
+            state.currentRoute = getBeamRoute();
+            updateObjective(state.currentRoute);
+            return;
+          }
+        }
         if (Math.hypot(x - rig.x, y - rig.y) <= 38) {
           state.selected = true;
           rotate(1);
