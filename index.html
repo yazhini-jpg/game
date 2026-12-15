@@ -94,6 +94,14 @@
     .progress-row { display: flex; align-items: center; gap: 9px; width: 100%; color: #c9d6c3; font-size: 9px; font-weight: 800; }
     .progress-track { flex: 1; height: 6px; overflow: hidden; background: rgba(232, 223, 195, .2); }
     .progress-fill { display: block; width: 0; height: 100%; background: #a7ed91; transition: width .25s ease; }
+    .target-indicators { display: flex; flex: 1 1 100%; gap: 7px; }
+    .target-indicator { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; padding: 4px 7px; border-left: 2px solid rgba(232, 223, 195, .35); background: rgba(232, 223, 195, .07); color: #c9d6c3; font-size: 9px; }
+    .target-mark { display: grid; flex: 0 0 17px; place-items: center; width: 17px; height: 17px; border: 1px solid currentColor; border-radius: 50%; font-weight: 800; }
+    .target-name { white-space: nowrap; }
+    .target-state { margin-left: auto; color: #a7b3a5; font-size: 8px; white-space: nowrap; }
+    .target-indicator[data-state="active"] { border-color: #f0b76d; color: #f0d39a; }
+    .target-indicator[data-state="complete"] { border-color: #a7ed91; color: #c8efb5; }
+    .target-indicator[data-state="failed"] { border-color: #ff675f; color: #ffaaa0; }
 
     .route-notice {
       position: absolute;
@@ -206,6 +214,14 @@
         <span class="hud-level" id="levelLabel">LEVEL 01</span>
         <span class="hud-orientation" id="orientationLabel">PRISM 0°</span>
         <span class="hud-objective" id="objectiveLabel">Objective: Identify the safe corridor</span>
+        <div class="target-indicators" id="targetIndicators" role="group" aria-label="Corridor targets" aria-live="polite" hidden>
+          <div class="target-indicator" id="targetUpper" data-state="pending" aria-label="Upper lane target: aim">
+            <span class="target-mark" aria-hidden="true">1</span><span class="target-name">UPPER LANE</span><strong class="target-state" id="targetUpperState">WAIT</strong>
+          </div>
+          <div class="target-indicator" id="targetLower" data-state="pending" aria-label="Lower lane target: pending">
+            <span class="target-mark" aria-hidden="true">2</span><span class="target-name">LOWER LANE</span><strong class="target-state" id="targetLowerState">WAIT</strong>
+          </div>
+        </div>
         <div class="progress-row">
           <span id="progressLabel">0% · ROUTE</span>
           <div class="progress-track" id="progressTrack" role="progressbar" aria-label="Level 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill" id="progressFill"></span></div>
@@ -273,6 +289,11 @@
       const progressTrack = document.getElementById('progressTrack');
       const progressFill = document.getElementById('progressFill');
       const progressLabel = document.getElementById('progressLabel');
+      const targetIndicators = document.getElementById('targetIndicators');
+      const targetUpper = document.getElementById('targetUpper');
+      const targetLower = document.getElementById('targetLower');
+      const targetUpperState = document.getElementById('targetUpperState');
+      const targetLowerState = document.getElementById('targetLowerState');
       const routeNotice = document.getElementById('routeNotice');
       const world = { width: 1200, height: 720 };
       const rig = { x: 600, y: 414, length: 76 };
@@ -301,9 +322,41 @@
         { id: 'lower', name: 'lower lane', target: { x: 760, y: 574, radius: 22 } }
       ];
       const state = { screen: 'title', level: 1, corridorIndex: 0, orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
+      let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
         state.dust.push({ x: Math.random() * world.width, y: Math.random() * 430, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 2 });
+      }
+
+      function initializeAudio() {
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) return;
+        if (!audioContext) audioContext = new AudioContextType();
+        if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      }
+
+      function playAudioCue(kind) {
+        if (!audioContext || audioContext.state !== 'running') return;
+        const cues = {
+          target: [[620, 0, .13], [790, .11, .16]],
+          miss: [[230, 0, .12], [180, .1, .14]],
+          failure: [[240, 0, .16], [175, .13, .18], [125, .27, .22]],
+          complete: [[523, 0, .15], [659, .13, .15], [784, .26, .24]]
+        };
+        const now = audioContext.currentTime;
+        for (const [frequency, offset, duration] of cues[kind]) {
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = kind === 'miss' || kind === 'failure' ? 'triangle' : 'sine';
+          oscillator.frequency.setValueAtTime(frequency, now + offset);
+          gain.gain.setValueAtTime(.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(kind === 'failure' ? .045 : .03, now + offset + .015);
+          gain.gain.exponentialRampToValueAtTime(.0001, now + offset + duration);
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start(now + offset);
+          oscillator.stop(now + offset + duration + .01);
+        }
       }
 
       function resizeCanvas() {
@@ -792,6 +845,7 @@
         progressTrack.setAttribute('aria-valuenow', String(progress));
         progressTrack.setAttribute('aria-label', `Level ${state.level} progress`);
         progressLabel.textContent = state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        updateTargetIndicators(route);
         if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
         else if (state.screen === 'failed') objectiveLabel.textContent = 'Beam hit the sentry · restart to try again';
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
@@ -799,6 +853,25 @@
         else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = `Sentry blocks ${route.blocker.target.lane || 'this route'} · wait for an opening`;
         else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
         else objectiveLabel.textContent = state.level === 2 ? `Guide the beam through the ${route.corridor.name}` : 'Objective: Identify the safe corridor';
+      }
+
+      function updateTargetIndicators(route) {
+        targetIndicators.hidden = state.level !== 2;
+        if (state.level !== 2) return;
+        const identifiedCount = state.screen === 'complete' ? 2 : state.corridorIndex;
+        const indicators = [
+          { element: targetUpper, status: targetUpperState, label: 'Upper lane', index: 0 },
+          { element: targetLower, status: targetLowerState, label: 'Lower lane', index: 1 }
+        ];
+        for (const indicator of indicators) {
+          const identified = indicator.index < identifiedCount;
+          const active = indicator.index === state.corridorIndex && state.screen !== 'complete';
+          const failed = active && state.screen === 'failed';
+          const status = identified ? 'CLEAR' : failed ? 'FAILED' : active && route.safe ? 'CONFIRM' : active ? 'AIM' : 'WAIT';
+          indicator.element.dataset.state = identified ? 'complete' : failed ? 'failed' : active ? 'active' : 'pending';
+          indicator.status.textContent = status;
+          indicator.element.setAttribute('aria-label', `${indicator.label} target: ${status.toLowerCase()}`);
+        }
       }
 
       function gameLoop(time) {
@@ -841,6 +914,7 @@
         state.currentRoute = route;
         if (route.safe) {
           if (state.level === 2 && state.corridorIndex === 0) {
+            playAudioCue('target');
             state.corridorIndex = 1;
             state.wasRouteSafe = false;
             state.notificationUntil = 0;
@@ -853,6 +927,7 @@
           completeLevel();
           return;
         }
+        playAudioCue('miss');
         state.feedback = 'Route is not clear';
         statusLabel.textContent = `Level 0${state.level} · Patrol active`;
         updateObjective(route);
@@ -876,6 +951,7 @@
       }
 
       function completeLevel() {
+        playAudioCue('complete');
         state.screen = 'complete';
         state.solved = true;
         routeNotice.hidden = true;
@@ -885,6 +961,7 @@
       }
 
       function failLevel() {
+        playAudioCue('failure');
         state.screen = 'failed';
         state.solved = false;
         routeNotice.hidden = true;
@@ -917,6 +994,7 @@
       }
 
       function startLevel(level) {
+        initializeAudio();
         state.screen = 'playing';
         state.level = level;
         state.corridorIndex = 0;
