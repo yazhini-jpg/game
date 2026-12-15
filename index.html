@@ -87,7 +87,27 @@
 
     .is-playing .hud { opacity: 1; transform: translateY(0); }
     .hud-level { color: #f0b76d; font-weight: 800; white-space: nowrap; }
+    .hud-orientation { color: #f0d39a; white-space: nowrap; }
     .hud-objective { color: #d4dfca; }
+
+    .route-notice {
+      position: absolute;
+      z-index: 1;
+      bottom: 14px;
+      left: 50%;
+      padding: 9px 13px;
+      border: 1px solid rgba(202, 242, 174, .72);
+      background: rgba(25, 61, 43, .92);
+      color: #d9f3c6;
+      font-size: clamp(10px, 1.4vw, 14px);
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-align: center;
+      text-transform: uppercase;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      pointer-events: none;
+    }
 
     .title-screen {
       position: absolute;
@@ -163,6 +183,7 @@
         <span class="hud-orientation" id="orientationLabel">PRISM 0°</span>
         <span class="hud-objective" id="objectiveLabel">Aim the prism at the soundboard lens</span>
       </div>
+      <div class="route-notice" id="routeNotice" role="status" aria-live="polite" hidden>Safe corridor identified</div>
       <div class="title-screen" id="titleScreen">
         <div class="title-copy">
           <p class="eyebrow">A small workshop puzzle</p>
@@ -190,11 +211,18 @@
       const statusLabel = document.getElementById('statusLabel');
       const objectiveLabel = document.getElementById('objectiveLabel');
       const orientationLabel = document.getElementById('orientationLabel');
+      const routeNotice = document.getElementById('routeNotice');
       const world = { width: 1200, height: 720 };
       const rig = { x: 600, y: 414, length: 76 };
-      const incomingSource = { x: 280, y: 94 };
+      const incomingSource = { x: 276, y: 90 };
       const lens = { x: 785, y: 229, radius: 25 };
-      const state = { screen: 'title', level: 1, orientation: 0, angle: 0, solved: false, selected: false, feedback: '', lastTime: 0, dust: [] };
+      const sentry = { x: 635, y: 379, radius: 14, fromX: 635, toX: 715, direction: 1, speed: 14 };
+      const obstacles = [
+        { x: 750, y: 565, radius: 24, kind: 'clamp', name: 'bench clamp' },
+        { x: 450, y: 565, radius: 24, kind: 'caddy', name: 'tool caddy' },
+        { x: incomingSource.x, y: incomingSource.y, radius: 17, kind: 'source', name: 'light source' }
+      ];
+      const state = { screen: 'title', level: 1, orientation: 0, angle: 0, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
 
       for (let index = 0; index < 38; index++) {
         state.dust.push({ x: Math.random() * world.width, y: Math.random() * 430, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 2 });
@@ -384,7 +412,76 @@
         ctx.restore();
       }
 
-      function drawRig(time) {
+      function getBeamRoute() {
+        const incident = normalize(rig.x - incomingSource.x, rig.y - incomingSource.y);
+        const mirror = { x: Math.cos(state.angle), y: Math.sin(state.angle) };
+        const projection = incident.x * mirror.x + incident.y * mirror.y;
+        const reflected = normalize(2 * projection * mirror.x - incident.x, 2 * projection * mirror.y - incident.y);
+        const rayEnd = rayToBounds(rig, reflected);
+        const maxDistance = Math.hypot(rayEnd.x - rig.x, rayEnd.y - rig.y);
+        const candidates = [
+          { ...sentry, kind: 'sentry', name: 'patrolling sentry' },
+          ...obstacles
+        ];
+        const hits = candidates.map(target => {
+          const x = target.x - rig.x;
+          const y = target.y - rig.y;
+          const along = x * reflected.x + y * reflected.y;
+          if (along <= 0 || along > maxDistance) return null;
+          const distanceFromRay = Math.hypot(x - reflected.x * along, y - reflected.y * along);
+          const hitRadius = target.radius + 4;
+          if (distanceFromRay > hitRadius) return null;
+          return { target, distance: Math.max(0, along - Math.sqrt(hitRadius * hitRadius - distanceFromRay * distanceFromRay)) };
+        }).filter(Boolean).sort((first, second) => first.distance - second.distance);
+        const blocker = hits[0] || null;
+        const toLens = { x: lens.x - rig.x, y: lens.y - rig.y };
+        const alongRay = toLens.x * reflected.x + toLens.y * reflected.y;
+        const missDistance = Math.hypot(toLens.x - reflected.x * alongRay, toLens.y - reflected.y * alongRay);
+        const inCorridor = alongRay > 0 && missDistance <= lens.radius + 16;
+        const safe = inCorridor && !blocker;
+        const distance = blocker ? blocker.distance : maxDistance;
+        return {
+          incident,
+          reflected,
+          endpoint: { x: rig.x + reflected.x * distance, y: rig.y + reflected.y * distance },
+          blocker,
+          inCorridor,
+          safe
+        };
+      }
+
+      function drawSafeCorridor() {
+        const direction = normalize(lens.x - rig.x, lens.y - rig.y);
+        const normal = { x: -direction.y, y: direction.x };
+        ctx.save();
+        ctx.setLineDash([12, 9]);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(177, 218, 147, .48)';
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(rig.x + direction.x * 10 + normal.x * side * 22, rig.y + direction.y * 10 + normal.y * side * 22);
+          ctx.lineTo(lens.x + normal.x * side * 22, lens.y + normal.y * side * 22);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(223, 239, 191, .9)';
+        ctx.font = 'bold 12px Trebuchet MS, sans-serif';
+        ctx.fillText('SAFE CORRIDOR', lens.x + 30, lens.y + 8);
+      }
+
+      function drawLightSource() {
+        ctx.save();
+        ctx.shadowColor = '#fff1a8';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#fff0ad';
+        ctx.beginPath(); ctx.arc(incomingSource.x, incomingSource.y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 242, 185, .9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(incomingSource.x, incomingSource.y, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRig(time, route) {
         ctx.save();
         ctx.shadowColor = 'rgba(30, 21, 15, .3)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
         roundedRect(425, 443, 350, 31, 6, '#593b27');
@@ -411,15 +508,8 @@
         for (let fret = -3; fret <= 3; fret++) { ctx.beginPath(); ctx.moveTo(-66, fret * 13); ctx.lineTo(66, fret * 13); ctx.stroke(); }
         ctx.restore();
 
-        const incident = normalize(rig.x - incomingSource.x, rig.y - incomingSource.y);
-        const mirror = { x: Math.cos(state.angle), y: Math.sin(state.angle) };
-        const projection = incident.x * mirror.x + incident.y * mirror.y;
-        const reflected = normalize(2 * projection * mirror.x - incident.x, 2 * projection * mirror.y - incident.y);
-        const beamEnd = rayToBounds(rig, reflected);
-        const toLens = { x: lens.x - rig.x, y: lens.y - rig.y };
-        const alongRay = toLens.x * reflected.x + toLens.y * reflected.y;
-        const missDistance = Math.hypot(toLens.x - reflected.x * alongRay, toLens.y - reflected.y * alongRay);
-        const isAligned = alongRay > 0 && missDistance <= lens.radius;
+        drawSafeCorridor();
+        const beamColor = route.blocker ? '#ff675f' : route.safe ? '#a7ed91' : '#f0c879';
 
         ctx.save();
         ctx.lineCap = 'round';
@@ -427,19 +517,26 @@
         ctx.shadowColor = 'rgba(255, 216, 112, .6)';
         ctx.shadowBlur = 12;
         ctx.lineWidth = 5;
+        drawLightSource();
         ctx.beginPath(); ctx.moveTo(incomingSource.x, incomingSource.y); ctx.lineTo(rig.x, rig.y); ctx.stroke();
-        ctx.strokeStyle = isAligned ? 'rgba(255, 237, 158, .95)' : 'rgba(197, 235, 172, .78)';
-        ctx.shadowColor = isAligned ? 'rgba(255, 216, 112, .95)' : 'rgba(159, 211, 170, .65)';
-        ctx.shadowBlur = isAligned ? 24 : 14;
-        ctx.lineWidth = isAligned ? 7 : 5;
-        ctx.beginPath(); ctx.moveTo(rig.x, rig.y); ctx.lineTo(beamEnd.x, beamEnd.y); ctx.stroke();
+        ctx.strokeStyle = beamColor;
+        ctx.shadowColor = beamColor;
+        ctx.shadowBlur = route.safe || route.blocker ? 22 : 14;
+        ctx.lineWidth = route.safe ? 7 : 6;
+        ctx.beginPath(); ctx.moveTo(rig.x, rig.y); ctx.lineTo(route.endpoint.x, route.endpoint.y); ctx.stroke();
         ctx.restore();
-        drawArrow(rig.x - incident.x * 32, rig.y - incident.y * 32, incident, '#fff0ad');
-        drawArrow(rig.x + reflected.x * 36, rig.y + reflected.y * 36, reflected, isAligned ? '#fff0ad' : '#dcf0c4');
+        drawArrow(rig.x - route.incident.x * 32, rig.y - route.incident.y * 32, route.incident, '#fff0ad');
+        const arrowDistance = route.blocker ? Math.max(10, route.blocker.distance * .62) : 72;
+        drawArrow(rig.x + route.reflected.x * arrowDistance, rig.y + route.reflected.y * arrowDistance, route.reflected, beamColor);
         ctx.fillStyle = '#fff0bd';
         ctx.font = 'bold 11px Trebuchet MS, sans-serif';
         ctx.fillText('IN', incomingSource.x - 4, incomingSource.y - 12);
-        ctx.fillText('REFLECTED', rig.x + reflected.x * 68 - 28, rig.y + reflected.y * 68 - 10);
+        if (route.blocker) {
+          ctx.save();
+          ctx.fillStyle = '#ff675f'; ctx.strokeStyle = '#ffe0c4'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(route.endpoint.x, route.endpoint.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
 
         ctx.save(); ctx.translate(rig.x, rig.y); ctx.rotate(state.angle);
         ctx.lineCap = 'round'; ctx.strokeStyle = '#513722'; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(-rig.length, 0); ctx.lineTo(rig.length, 0); ctx.stroke();
@@ -462,8 +559,8 @@
         ctx.scale(pulse, pulse);
         ctx.fillStyle = '#69462d'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#d4b377'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = state.solved ? '#fff1aa' : '#73968a'; ctx.beginPath(); ctx.arc(0, 0, lens.radius, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = state.solved ? 'rgba(255, 255, 225, .95)' : 'rgba(218, 245, 208, .72)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = route.safe || state.solved ? '#b5f19b' : '#73968a'; ctx.beginPath(); ctx.arc(0, 0, lens.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = route.safe || state.solved ? 'rgba(255, 255, 225, .95)' : 'rgba(218, 245, 208, .72)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#5a3f2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
 
@@ -472,30 +569,112 @@
 
         if (state.solved) {
           ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px Trebuchet MS, sans-serif'; ctx.fillStyle = '#fff0bd';
-          ctx.fillText('SOUND THROUGH', lens.x, lens.y - 47); ctx.restore();
+          ctx.fillText('SAFE ROUTE CONFIRMED', lens.x, lens.y - 47); ctx.restore();
         }
       }
 
-      function drawWorkshop(time) {
+      function drawSentry(route) {
+        const sentryBlocked = route.blocker && route.blocker.target.kind === 'sentry';
+        ctx.save();
+        ctx.strokeStyle = 'rgba(41, 46, 34, .58)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(sentry.fromX, sentry.y + 18); ctx.lineTo(sentry.toX, sentry.y + 18); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#4d3827'; ctx.fillRect(sentry.fromX - 3, sentry.y + 14, 6, 7); ctx.fillRect(sentry.toX - 3, sentry.y + 14, 6, 7);
+        ctx.shadowColor = sentryBlocked ? 'rgba(255, 73, 62, .85)' : 'rgba(122, 209, 137, .55)';
+        ctx.shadowBlur = sentryBlocked ? 18 : 8;
+        roundedRect(sentry.x - 13, sentry.y - 11, 26, 22, 5, sentryBlocked ? '#a33e36' : '#426b5b', '#e0c58f');
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#e8d8ae'; ctx.fillRect(sentry.x - 8, sentry.y - 5, 5, 4); ctx.fillRect(sentry.x + 3, sentry.y - 5, 5, 4);
+        ctx.fillStyle = sentryBlocked ? '#ff9b83' : '#9ddd89';
+        ctx.beginPath(); ctx.arc(sentry.x, sentry.y - 15, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4d3827'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(sentry.x - 7, sentry.y + 10); ctx.lineTo(sentry.x - 8, sentry.y + 17); ctx.moveTo(sentry.x + 7, sentry.y + 10); ctx.lineTo(sentry.x + 8, sentry.y + 17); ctx.stroke();
+        ctx.fillStyle = '#f0dfb8'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('PATROL', (sentry.fromX + sentry.toX) / 2, sentry.y - 22);
+        ctx.restore();
+      }
+
+      function drawBenchObstacles(route) {
+        for (const obstacle of obstacles) {
+          if (obstacle.kind === 'source') continue;
+          const isHit = route.blocker && route.blocker.target === obstacle;
+          ctx.save();
+          if (obstacle.kind === 'clamp') {
+            ctx.fillStyle = '#49382b'; ctx.fillRect(obstacle.x - 28, obstacle.y + 9, 56, 7);
+            ctx.fillStyle = '#6f5438'; ctx.fillRect(obstacle.x - 4, obstacle.y - 24, 8, 34);
+            ctx.strokeStyle = '#87918a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(obstacle.x - 19, obstacle.y - 20); ctx.lineTo(obstacle.x + 19, obstacle.y - 20); ctx.stroke();
+            ctx.fillStyle = '#9aa49c'; ctx.beginPath(); ctx.arc(obstacle.x, obstacle.y - 20, 6, 0, Math.PI * 2); ctx.fill();
+          } else {
+            roundedRect(obstacle.x - 24, obstacle.y - 19, 48, 29, 3, '#725034', '#d2a269');
+            ctx.strokeStyle = '#d2a269'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(obstacle.x - 17, obstacle.y - 9); ctx.lineTo(obstacle.x + 17, obstacle.y - 9); ctx.stroke();
+          }
+          if (isHit) {
+            ctx.strokeStyle = '#ff675f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(obstacle.x, obstacle.y, obstacle.radius + 4, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawBlockedBeam(route) {
+        if (!route.blocker) return;
+        ctx.save();
+        ctx.strokeStyle = '#ff675f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.shadowColor = '#ff5147'; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.moveTo(rig.x, rig.y); ctx.lineTo(route.endpoint.x, route.endpoint.y); ctx.stroke();
+        ctx.restore();
+        const arrowDistance = Math.max(0, route.blocker.distance - 10);
+        drawArrow(rig.x + route.reflected.x * arrowDistance, rig.y + route.reflected.y * arrowDistance, route.reflected, '#ffb1a2');
+        ctx.save();
+        ctx.strokeStyle = '#ffe1cc'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(route.endpoint.x, route.endpoint.y, 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawWorkshop(time, route) {
         drawPlanks();
         drawWindow();
         drawPegboard();
         drawSmallDetails(time);
         drawRearBench();
-        drawRig(time);
+        drawRig(time, route);
         drawForegroundBench();
+        drawBenchObstacles(route);
+        drawSentry(route);
+        drawBlockedBeam(route);
       }
 
-      function updateObjective() {
+      function updateObjective(route = state.currentRoute || getBeamRoute()) {
         orientationLabel.textContent = `PRISM ${state.orientation * 45}°`;
-        objectiveLabel.textContent = state.solved ? 'Lens aligned · soundboard resonating' : state.feedback || 'Guide the reflected beam into the lens';
+        if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
+        else if (route.safe) objectiveLabel.textContent = 'Safe corridor found · press Space to confirm';
+        else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = 'Sentry blocks this route · wait for an opening';
+        else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
+        else objectiveLabel.textContent = 'Find the marked safe corridor';
       }
 
       function gameLoop(time) {
+        const delta = state.lastTime ? Math.min((time - state.lastTime) / 1000, .05) : 0;
         state.lastTime = time;
+        if (state.screen === 'playing') {
+          sentry.x += sentry.direction * sentry.speed * delta;
+          if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
+            sentry.x = Math.max(sentry.fromX, Math.min(sentry.toX, sentry.x));
+            sentry.direction *= -1;
+          }
+        }
+        const route = getBeamRoute();
+        state.currentRoute = route;
+        state.routeSafe = route.safe;
+        if (route.safe && !state.wasRouteSafe) state.notificationUntil = time + 1900;
+        state.wasRouteSafe = route.safe;
+        routeNotice.hidden = time >= state.notificationUntil;
+        if (state.solved && !route.safe) {
+          state.solved = false;
+          statusLabel.textContent = 'Level 01 · Patrol active';
+        }
         ctx.clearRect(0, 0, world.width, world.height);
-        drawWorkshop(time);
-        updateObjective();
+        drawWorkshop(time, route);
+        updateObjective(route);
         requestAnimationFrame(gameLoop);
       }
 
@@ -504,34 +683,36 @@
         state.orientation = (state.orientation + direction + 8) % 8;
         state.angle = state.orientation * Math.PI / 4;
         state.feedback = '';
-        updateObjective();
+        state.currentRoute = getBeamRoute();
+        updateObjective(state.currentRoute);
       }
 
       function confirmOrientation() {
         if (state.screen !== 'playing' || state.solved) return;
-        const incident = normalize(rig.x - incomingSource.x, rig.y - incomingSource.y);
-        const mirror = { x: Math.cos(state.angle), y: Math.sin(state.angle) };
-        const projection = incident.x * mirror.x + incident.y * mirror.y;
-        const reflected = normalize(2 * projection * mirror.x - incident.x, 2 * projection * mirror.y - incident.y);
-        const toLens = { x: lens.x - rig.x, y: lens.y - rig.y };
-        const alongRay = toLens.x * reflected.x + toLens.y * reflected.y;
-        const missDistance = Math.hypot(toLens.x - reflected.x * alongRay, toLens.y - reflected.y * alongRay);
-        state.solved = alongRay > 0 && missDistance <= lens.radius;
-        state.feedback = state.solved ? '' : 'Beam misses · rotate and confirm again';
-        statusLabel.textContent = state.solved ? 'Soundboard resonating' : 'Adjust the prism orientation';
-        updateObjective();
+        const route = getBeamRoute();
+        state.currentRoute = route;
+        state.solved = route.safe;
+        state.feedback = state.solved ? '' : 'Route is not clear';
+        statusLabel.textContent = state.solved ? 'Safe corridor confirmed' : 'Patrol active';
+        updateObjective(route);
       }
 
       function startGame() {
         state.screen = 'playing';
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
-        statusLabel.textContent = 'Level 01 · In progress';
+        statusLabel.textContent = 'Level 01 · Patrol active';
         state.orientation = 0;
         state.angle = 0;
         state.solved = false;
         state.selected = false;
         state.feedback = '';
+        state.lastTime = 0;
+        state.wasRouteSafe = false;
+        state.notificationUntil = 0;
+        sentry.x = sentry.fromX;
+        sentry.direction = 1;
+        routeNotice.hidden = true;
         canvas.focus({ preventScroll: true });
       }
 
