@@ -130,9 +130,9 @@
     .end-screen { z-index: 3; background: rgba(14, 34, 29, .84); }
     .end-copy { width: min(460px, 100%); margin-right: auto; margin-left: clamp(16px, 8vw, 100px); animation: arrive .35s ease both; }
     .end-copy h2 { margin: 0; color: #f4edda; font-family: Georgia, "Times New Roman", serif; font-size: clamp(32px, 5vw, 54px); font-weight: 500; line-height: 1; }
-    .end-message, .next-message { max-width: 390px; margin: 14px 0 22px; color: #d1d9c7; font-size: 14px; line-height: 1.5; }
-    .next-message { color: #f0c879; }
+    .end-message { max-width: 390px; margin: 14px 0 22px; color: #d1d9c7; font-size: 14px; line-height: 1.5; }
     .end-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .end-button { min-height: 44px; padding: 0 16px; border: 1px solid #f0b76d; background: #dc9956; color: #23392f; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
     .end-button.secondary { border-color: rgba(232, 223, 195, .46); background: rgba(27, 49, 39, .82); color: #f0e9d2; }
     .end-button:hover { filter: brightness(1.12); }
@@ -173,6 +173,14 @@
       .hud { top: 8px; left: 8px; gap: 7px 9px; padding: 7px 8px; }
       .title-copy { margin-left: 4px; }
       .end-copy { margin-left: 4px; }
+      .level-two-intro-screen { padding: 12px; }
+      .level-two-intro-screen .title-copy { width: 100%; margin: 0; }
+      .level-two-intro-screen .eyebrow { margin-bottom: 6px; font-size: 9px; letter-spacing: 2px; }
+      .level-two-intro-screen h1 { max-width: none; font-size: 30px; line-height: 1; white-space: nowrap; }
+      .level-two-intro-screen h1 br { display: none; }
+      .level-two-intro-screen .subtitle { max-width: none; margin: 8px 0 10px; font-size: 12px; line-height: 1.35; }
+      .level-two-intro-screen .intro-actions { gap: 6px; }
+      .level-two-intro-screen .start-button, .level-two-intro-screen .end-button { min-height: 36px; padding: 0 10px; font-size: 10px; }
       .subtitle { margin: 10px 0 14px; }
       .start-button { min-height: 40px; padding: 0 14px; font-size: 10px; }
       .game-footer { align-items: flex-start; }
@@ -217,10 +225,20 @@
           <p class="eyebrow" id="endEyebrow">LEVEL 01</p>
           <h2 id="endTitle">Level Complete</h2>
           <p class="end-message" id="endMessage">The beam found the safe corridor.</p>
-          <p class="next-message" id="nextLevelMessage" role="status" hidden>Level 2 is not available yet.</p>
           <div class="end-actions">
             <button class="end-button" id="restartButton" type="button">Restart Level</button>
             <button class="end-button secondary" id="nextLevelButton" type="button" hidden>Next Level</button>
+          </div>
+        </div>
+      </div>
+      <div class="title-screen level-two-intro-screen" id="levelTwoIntro" hidden>
+        <div class="title-copy">
+          <p class="eyebrow">LEVEL 02 · SPLIT-LANE WORKSHOP</p>
+          <h1>Two lanes.<br>Two patrols.</h1>
+          <p class="subtitle">Both workshop lanes must be cleared. Watch each sentry, guide the beam through one safe corridor at a time, and confirm each route.</p>
+          <div class="intro-actions">
+            <button class="start-button" id="beginLevelTwo" type="button">Begin Level 2 <span aria-hidden="true">&#8594;</span></button>
+            <button class="end-button secondary" id="replayLevelOne" type="button">Replay Level 1</button>
           </div>
         </div>
       </div>
@@ -240,10 +258,12 @@
       const shell = document.getElementById('gameShell');
       const titleScreen = document.getElementById('titleScreen');
       const endScreen = document.getElementById('endScreen');
+      const levelTwoIntro = document.getElementById('levelTwoIntro');
       const startButton = document.getElementById('startButton');
       const restartButton = document.getElementById('restartButton');
       const nextLevelButton = document.getElementById('nextLevelButton');
-      const nextLevelMessage = document.getElementById('nextLevelMessage');
+      const beginLevelTwoButton = document.getElementById('beginLevelTwo');
+      const replayLevelOneButton = document.getElementById('replayLevelOne');
       const endEyebrow = document.getElementById('endEyebrow');
       const endTitle = document.getElementById('endTitle');
       const endMessage = document.getElementById('endMessage');
@@ -258,13 +278,29 @@
       const rig = { x: 600, y: 414, length: 76 };
       const incomingSource = { x: 276, y: 90 };
       const lens = { x: 785, y: 229, radius: 25 };
-      const sentry = { x: 715, y: 379, radius: 14, fromX: 635, toX: 715, direction: -1, speed: 8 };
+      const levelOneSentries = [
+        { x: 715, y: 379, radius: 14, fromX: 635, toX: 715, direction: -1, speed: 8, kind: 'sentry', name: 'patrolling sentry' }
+      ];
+      const levelTwoSentries = [
+        { x: 770, y: 300, radius: 14, fromX: 650, toX: 770, direction: -1, speed: 5, kind: 'sentry', name: 'upper sentry', lane: 'upper lane' },
+        { x: 800, y: 530, radius: 14, fromX: 660, toX: 800, direction: -1, speed: 4, kind: 'sentry', name: 'lower sentry', lane: 'lower lane' }
+      ];
       const obstacles = [
         { x: 750, y: 565, radius: 24, kind: 'clamp', name: 'bench clamp' },
         { x: 450, y: 565, radius: 24, kind: 'caddy', name: 'tool caddy' },
         { x: incomingSource.x, y: incomingSource.y, radius: 17, kind: 'source', name: 'light source' }
       ];
-      const state = { screen: 'title', level: 1, orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
+      const levelTwoObstacles = [
+        { x: 490, y: 300, radius: 22, kind: 'caddy', name: 'upper tool caddy' },
+        { x: 870, y: 530, radius: 24, kind: 'block', name: 'lower wood stack' },
+        { x: 450, y: 565, radius: 24, kind: 'caddy', name: 'side tool caddy' }
+      ];
+      const levelOneCorridor = { id: 'main', name: 'main corridor', target: lens };
+      const levelTwoCorridors = [
+        { id: 'upper', name: 'upper lane', target: lens },
+        { id: 'lower', name: 'lower lane', target: { x: 760, y: 574, radius: 22 } }
+      ];
+      const state = { screen: 'title', level: 1, corridorIndex: 0, orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
 
       for (let index = 0; index < 38; index++) {
         state.dust.push({ x: Math.random() * world.width, y: Math.random() * 430, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 2 });
@@ -312,6 +348,34 @@
             ctx.beginPath(); ctx.moveTo(x, y - 54); ctx.lineTo(x, y); ctx.stroke();
           }
         }
+      }
+
+      function drawLevelTwoBackground() {
+        const lanes = [
+          { y: 282, label: 'LANE A · UPPER BENCH' },
+          { y: 512, label: 'LANE B · LOWER BENCH' }
+        ];
+        for (const lane of lanes) {
+          const plank = ctx.createLinearGradient(0, lane.y, 0, lane.y + 38);
+          plank.addColorStop(0, '#d5ad76'); plank.addColorStop(.45, '#a87549'); plank.addColorStop(1, '#704b33');
+          roundedRect(320, lane.y, 760, 38, 4, plank, '#62432f');
+          ctx.fillStyle = 'rgba(255, 226, 176, .24)'; ctx.fillRect(326, lane.y + 5, 748, 2);
+          ctx.strokeStyle = 'rgba(68, 46, 31, .35)'; ctx.lineWidth = 2;
+          for (let x = 360; x < 1060; x += 116) {
+            ctx.beginPath(); ctx.moveTo(x, lane.y + 9); ctx.lineTo(x + 24, lane.y + 9); ctx.stroke();
+          }
+          ctx.fillStyle = '#f0d7a4'; ctx.font = 'bold 12px Trebuchet MS, sans-serif';
+          ctx.fillText(lane.label, 338, lane.y + 25);
+          ctx.fillStyle = '#49382b'; ctx.fillRect(366, lane.y + 38, 12, 21); ctx.fillRect(1018, lane.y + 38, 12, 21);
+        }
+        roundedRect(338, 83, 180, 118, 4, '#a97a4e', '#61442d');
+        ctx.fillStyle = '#d7bd85';
+        for (let fret = 0; fret < 5; fret++) ctx.fillRect(352, 102 + fret * 17, 152, 2);
+        ctx.strokeStyle = 'rgba(248, 229, 188, .68)'; ctx.lineWidth = 1;
+        for (let string = 0; string < 7; string++) {
+          ctx.beginPath(); ctx.moveTo(361 + string * 22, 94); ctx.lineTo(361 + string * 22, 188); ctx.stroke();
+        }
+        ctx.fillStyle = '#f0d7a4'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.fillText('SOUNDBOARD RACK', 350, 217);
       }
 
       function drawWindow() {
@@ -455,16 +519,15 @@
       }
 
       function getBeamRoute() {
+        const corridor = getCurrentCorridor();
+        const target = corridor.target;
         const incident = normalize(rig.x - incomingSource.x, rig.y - incomingSource.y);
         const mirror = { x: Math.cos(state.angle), y: Math.sin(state.angle) };
         const projection = incident.x * mirror.x + incident.y * mirror.y;
         const reflected = normalize(2 * projection * mirror.x - incident.x, 2 * projection * mirror.y - incident.y);
         const rayEnd = rayToBounds(rig, reflected);
         const maxDistance = Math.hypot(rayEnd.x - rig.x, rayEnd.y - rig.y);
-        const candidates = [
-          { ...sentry, kind: 'sentry', name: 'patrolling sentry' },
-          ...obstacles
-        ];
+        const candidates = [...getActiveSentries(), ...getActiveObstacles()];
         const hits = candidates.map(target => {
           const x = target.x - rig.x;
           const y = target.y - rig.y;
@@ -476,15 +539,17 @@
           return { target, distance: Math.max(0, along - Math.sqrt(hitRadius * hitRadius - distanceFromRay * distanceFromRay)) };
         }).filter(Boolean).sort((first, second) => first.distance - second.distance);
         const blocker = hits[0] || null;
-        const toLens = { x: lens.x - rig.x, y: lens.y - rig.y };
-        const alongRay = toLens.x * reflected.x + toLens.y * reflected.y;
-        const missDistance = Math.hypot(toLens.x - reflected.x * alongRay, toLens.y - reflected.y * alongRay);
-        const inCorridor = alongRay > 0 && missDistance <= lens.radius + 16;
+        const toTarget = { x: target.x - rig.x, y: target.y - rig.y };
+        const alongRay = toTarget.x * reflected.x + toTarget.y * reflected.y;
+        const missDistance = Math.hypot(toTarget.x - reflected.x * alongRay, toTarget.y - reflected.y * alongRay);
+        const inCorridor = alongRay > 0 && missDistance <= target.radius + 16;
         const safe = inCorridor && !blocker;
         const distance = blocker ? blocker.distance : maxDistance;
         return {
           incident,
           reflected,
+          corridor,
+          target,
           endpoint: { x: rig.x + reflected.x * distance, y: rig.y + reflected.y * distance },
           blocker,
           inCorridor,
@@ -492,24 +557,52 @@
         };
       }
 
-      function drawSafeCorridor() {
-        const direction = normalize(lens.x - rig.x, lens.y - rig.y);
+      function getCurrentCorridor() {
+        if (state.level === 2) return levelTwoCorridors[Math.min(state.corridorIndex, levelTwoCorridors.length - 1)];
+        return levelOneCorridor;
+      }
+
+      function getActiveSentries() {
+        return state.level === 2 ? levelTwoSentries : levelOneSentries;
+      }
+
+      function getActiveObstacles() {
+        return state.level === 2 ? levelTwoObstacles : obstacles;
+      }
+
+      function drawSafeCorridor(corridor, active) {
+        const target = corridor.target;
+        const direction = normalize(target.x - rig.x, target.y - rig.y);
         const normal = { x: -direction.y, y: direction.x };
         ctx.save();
         ctx.setLineDash([12, 9]);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(177, 218, 147, .48)';
+        ctx.strokeStyle = active ? 'rgba(177, 218, 147, .62)' : 'rgba(239, 202, 137, .28)';
         for (const side of [-1, 1]) {
           ctx.beginPath();
           ctx.moveTo(rig.x + direction.x * 10 + normal.x * side * 22, rig.y + direction.y * 10 + normal.y * side * 22);
-          ctx.lineTo(lens.x + normal.x * side * 22, lens.y + normal.y * side * 22);
+          ctx.lineTo(target.x + normal.x * side * 22, target.y + normal.y * side * 22);
           ctx.stroke();
         }
         ctx.setLineDash([]);
         ctx.restore();
-        ctx.fillStyle = 'rgba(223, 239, 191, .9)';
+        ctx.fillStyle = active ? 'rgba(223, 239, 191, .9)' : 'rgba(232, 205, 158, .62)';
         ctx.font = 'bold 12px Trebuchet MS, sans-serif';
-        ctx.fillText('SAFE CORRIDOR', lens.x + 30, lens.y + 8);
+        ctx.fillText(corridor.name.toUpperCase(), target.x + 29, target.y + 7);
+      }
+
+      function drawLaneReceivers(route, time) {
+        if (state.level !== 2) return;
+        const corridor = levelTwoCorridors[1];
+        const target = corridor.target;
+        const isActive = route.corridor === corridor;
+        const color = isActive && route.safe ? '#b5f19b' : isActive && route.blocker ? '#ff675f' : '#829b81';
+        ctx.save();
+        ctx.shadowColor = color; ctx.shadowBlur = isActive ? 12 : 4;
+        roundedRect(target.x - 26, target.y - 15, 52, 30, 4, '#67482f', '#d2ad75');
+        ctx.fillStyle = '#3e3328'; ctx.beginPath(); ctx.arc(target.x, target.y, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(target.x, target.y, 8 + Math.sin(time * .004) * 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
 
       function drawLightSource() {
@@ -550,7 +643,8 @@
         for (let fret = -3; fret <= 3; fret++) { ctx.beginPath(); ctx.moveTo(-66, fret * 13); ctx.lineTo(66, fret * 13); ctx.stroke(); }
         ctx.restore();
 
-        drawSafeCorridor();
+        const corridors = state.level === 2 ? levelTwoCorridors : [levelOneCorridor];
+        for (const corridor of corridors) drawSafeCorridor(corridor, route.corridor === corridor);
         const beamColor = route.blocker ? '#ff675f' : route.safe ? '#a7ed91' : '#f0c879';
 
         ctx.save();
@@ -601,8 +695,9 @@
         ctx.scale(pulse, pulse);
         ctx.fillStyle = '#69462d'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#d4b377'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = route.safe || state.solved ? '#b5f19b' : '#73968a'; ctx.beginPath(); ctx.arc(0, 0, lens.radius, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = route.safe || state.solved ? 'rgba(255, 255, 225, .95)' : 'rgba(218, 245, 208, .72)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        const lensIsActive = route.target === lens;
+        ctx.fillStyle = lensIsActive && (route.safe || state.solved) ? '#b5f19b' : lensIsActive ? '#73968a' : '#5c685b'; ctx.beginPath(); ctx.arc(0, 0, lens.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = lensIsActive && (route.safe || state.solved) ? 'rgba(255, 255, 225, .95)' : 'rgba(218, 245, 208, .72)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#5a3f2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
 
@@ -616,28 +711,30 @@
       }
 
       function drawSentry(route) {
-        const sentryBlocked = route.blocker && route.blocker.target.kind === 'sentry';
-        ctx.save();
-        ctx.strokeStyle = 'rgba(41, 46, 34, .58)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-        ctx.beginPath(); ctx.moveTo(sentry.fromX, sentry.y + 18); ctx.lineTo(sentry.toX, sentry.y + 18); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#4d3827'; ctx.fillRect(sentry.fromX - 3, sentry.y + 14, 6, 7); ctx.fillRect(sentry.toX - 3, sentry.y + 14, 6, 7);
-        ctx.shadowColor = sentryBlocked ? 'rgba(255, 73, 62, .85)' : 'rgba(122, 209, 137, .55)';
-        ctx.shadowBlur = sentryBlocked ? 18 : 8;
-        roundedRect(sentry.x - 13, sentry.y - 11, 26, 22, 5, sentryBlocked ? '#a33e36' : '#426b5b', '#e0c58f');
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#e8d8ae'; ctx.fillRect(sentry.x - 8, sentry.y - 5, 5, 4); ctx.fillRect(sentry.x + 3, sentry.y - 5, 5, 4);
-        ctx.fillStyle = sentryBlocked ? '#ff9b83' : '#9ddd89';
-        ctx.beginPath(); ctx.arc(sentry.x, sentry.y - 15, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#4d3827'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(sentry.x - 7, sentry.y + 10); ctx.lineTo(sentry.x - 8, sentry.y + 17); ctx.moveTo(sentry.x + 7, sentry.y + 10); ctx.lineTo(sentry.x + 8, sentry.y + 17); ctx.stroke();
-        ctx.fillStyle = '#f0dfb8'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('PATROL', (sentry.fromX + sentry.toX) / 2, sentry.y - 22);
-        ctx.restore();
+        for (const sentry of getActiveSentries()) {
+          const sentryBlocked = route.blocker && route.blocker.target === sentry;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(41, 46, 34, .58)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+          ctx.beginPath(); ctx.moveTo(sentry.fromX, sentry.y + 18); ctx.lineTo(sentry.toX, sentry.y + 18); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#4d3827'; ctx.fillRect(sentry.fromX - 3, sentry.y + 14, 6, 7); ctx.fillRect(sentry.toX - 3, sentry.y + 14, 6, 7);
+          ctx.shadowColor = sentryBlocked ? 'rgba(255, 73, 62, .85)' : 'rgba(122, 209, 137, .55)';
+          ctx.shadowBlur = sentryBlocked ? 18 : 8;
+          roundedRect(sentry.x - 13, sentry.y - 11, 26, 22, 5, sentryBlocked ? '#a33e36' : '#426b5b', '#e0c58f');
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#e8d8ae'; ctx.fillRect(sentry.x - 8, sentry.y - 5, 5, 4); ctx.fillRect(sentry.x + 3, sentry.y - 5, 5, 4);
+          ctx.fillStyle = sentryBlocked ? '#ff9b83' : '#9ddd89';
+          ctx.beginPath(); ctx.arc(sentry.x, sentry.y - 15, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#4d3827'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(sentry.x - 7, sentry.y + 10); ctx.lineTo(sentry.x - 8, sentry.y + 17); ctx.moveTo(sentry.x + 7, sentry.y + 10); ctx.lineTo(sentry.x + 8, sentry.y + 17); ctx.stroke();
+          ctx.fillStyle = '#f0dfb8'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(sentry.lane ? `${sentry.lane.toUpperCase()} PATROL` : 'PATROL', (sentry.fromX + sentry.toX) / 2, sentry.y - 22);
+          ctx.restore();
+        }
       }
 
       function drawBenchObstacles(route) {
-        for (const obstacle of obstacles) {
+        for (const obstacle of getActiveObstacles()) {
           if (obstacle.kind === 'source') continue;
           const isHit = route.blocker && route.blocker.target === obstacle;
           ctx.save();
@@ -674,6 +771,7 @@
 
       function drawWorkshop(time, route) {
         drawPlanks();
+        if (state.level === 2) drawLevelTwoBackground();
         drawWindow();
         drawPegboard();
         drawSmallDetails(time);
@@ -681,33 +779,38 @@
         drawRig(time, route);
         drawForegroundBench();
         drawBenchObstacles(route);
+        drawLaneReceivers(route, time);
         drawSentry(route);
         drawBlockedBeam(route);
       }
 
       function updateObjective(route = state.currentRoute || getBeamRoute()) {
+        levelLabel.textContent = `LEVEL 0${state.level}`;
         orientationLabel.textContent = `PRISM ${state.orientation * 45}°`;
-        const progress = state.screen === 'complete' ? 100 : route.safe ? 80 : 0;
+        const progress = state.screen === 'complete' ? 100 : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
         progressFill.style.width = `${progress}%`;
         progressTrack.setAttribute('aria-valuenow', String(progress));
-        progressLabel.textContent = `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        progressTrack.setAttribute('aria-label', `Level ${state.level} progress`);
+        progressLabel.textContent = state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
         if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
         else if (state.screen === 'failed') objectiveLabel.textContent = 'Beam hit the sentry · restart to try again';
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
-        else if (route.safe) objectiveLabel.textContent = 'Safe corridor found · press Space to confirm';
-        else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = 'Sentry blocks this route · wait for an opening';
+        else if (route.safe) objectiveLabel.textContent = state.level === 2 ? `${route.corridor.name} clear · press Space to confirm` : 'Safe corridor found · press Space to confirm';
+        else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = `Sentry blocks ${route.blocker.target.lane || 'this route'} · wait for an opening`;
         else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
-        else objectiveLabel.textContent = 'Find the marked safe corridor';
+        else objectiveLabel.textContent = state.level === 2 ? `Guide the beam through the ${route.corridor.name}` : 'Objective: Identify the safe corridor';
       }
 
       function gameLoop(time) {
         const delta = state.lastTime ? Math.min((time - state.lastTime) / 1000, .05) : 0;
         state.lastTime = time;
         if (state.screen === 'playing') {
-          sentry.x += sentry.direction * sentry.speed * delta;
-          if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
-            sentry.x = Math.max(sentry.fromX, Math.min(sentry.toX, sentry.x));
-            sentry.direction *= -1;
+          for (const sentry of getActiveSentries()) {
+            sentry.x += sentry.direction * sentry.speed * delta;
+            if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
+              sentry.x = Math.max(sentry.fromX, Math.min(sentry.toX, sentry.x));
+              sentry.direction *= -1;
+            }
           }
         }
         const route = getBeamRoute();
@@ -737,27 +840,37 @@
         const route = getBeamRoute();
         state.currentRoute = route;
         if (route.safe) {
+          if (state.level === 2 && state.corridorIndex === 0) {
+            state.corridorIndex = 1;
+            state.wasRouteSafe = false;
+            state.notificationUntil = 0;
+            routeNotice.hidden = true;
+            state.currentRoute = getBeamRoute();
+            statusLabel.textContent = 'Level 02 · Lower lane active';
+            updateObjective(state.currentRoute);
+            return;
+          }
           completeLevel();
           return;
         }
         state.feedback = 'Route is not clear';
-        statusLabel.textContent = 'Level 01 · Patrol active';
+        statusLabel.textContent = `Level 0${state.level} · Patrol active`;
         updateObjective(route);
       }
 
       function showEndScreen(result) {
         endScreen.dataset.result = result;
         endScreen.hidden = false;
-        nextLevelMessage.hidden = true;
-        nextLevelButton.hidden = result !== 'complete';
+        nextLevelButton.hidden = result !== 'complete' || state.level !== 1;
         if (result === 'complete') {
-          endEyebrow.textContent = 'LEVEL 01 COMPLETE';
-          endTitle.textContent = 'Safe Passage';
-          endMessage.textContent = 'You guided the light through the corridor and past the patrol.';
+          endEyebrow.textContent = `LEVEL 0${state.level} COMPLETE`;
+          endTitle.textContent = state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
+          endMessage.textContent = state.level === 2 ? 'You guided the beam safely through both workshop lanes.' : 'You guided the light through the corridor and past the patrol.';
         } else {
-          endEyebrow.textContent = 'LEVEL 01 FAILED';
+          endEyebrow.textContent = `LEVEL 0${state.level} FAILED`;
           endTitle.textContent = 'The Sentry Caught the Beam';
-          endMessage.textContent = 'The corridor was not clear. Restart and watch the patrol before confirming.';
+          const lane = state.currentRoute && state.currentRoute.blocker && state.currentRoute.blocker.target.lane;
+          endMessage.textContent = lane ? `The beam hit the sentry in the ${lane}. Restart and watch its patrol before confirming.` : 'The beam hit the sentry. Restart and watch the patrol before confirming.';
         }
         restartButton.focus({ preventScroll: true });
       }
@@ -766,7 +879,7 @@
         state.screen = 'complete';
         state.solved = true;
         routeNotice.hidden = true;
-        statusLabel.textContent = 'Level 01 · Complete';
+        statusLabel.textContent = `Level 0${state.level} · Complete`;
         updateObjective(state.currentRoute);
         showEndScreen('complete');
       }
@@ -775,43 +888,76 @@
         state.screen = 'failed';
         state.solved = false;
         routeNotice.hidden = true;
-        statusLabel.textContent = 'Level 01 · Failed';
+        statusLabel.textContent = `Level 0${state.level} · Failed`;
         updateObjective(state.currentRoute);
         showEndScreen('failed');
       }
 
-      function startGame() {
+      function showLevelTwoIntro() {
+        state.screen = 'level2-intro';
+        state.level = 2;
+        state.corridorIndex = 0;
+        state.orientation = 2;
+        state.angle = Math.PI / 2;
+        state.solved = false;
+        state.selected = false;
+        state.wasRouteSafe = false;
+        state.notificationUntil = 0;
+        routeNotice.hidden = true;
+        for (const sentry of levelTwoSentries) {
+          sentry.x = sentry.toX;
+          sentry.direction = -1;
+        }
+        endScreen.hidden = true;
+        levelTwoIntro.hidden = false;
+        statusLabel.textContent = 'Level 02 · Briefing';
+        state.currentRoute = getBeamRoute();
+        updateObjective(state.currentRoute);
+        beginLevelTwoButton.focus({ preventScroll: true });
+      }
+
+      function startLevel(level) {
         state.screen = 'playing';
+        state.level = level;
+        state.corridorIndex = 0;
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
         endScreen.hidden = true;
-        statusLabel.textContent = 'Level 01 · Patrol active';
-        state.orientation = 1;
-        state.angle = Math.PI / 4;
+        levelTwoIntro.hidden = true;
+        statusLabel.textContent = `Level 0${level} · ${level === 2 ? 'Upper lane active' : 'Patrol active'}`;
+        state.orientation = level === 2 ? 2 : 1;
+        state.angle = state.orientation * Math.PI / 4;
         state.solved = false;
         state.selected = false;
         state.feedback = '';
         state.lastTime = 0;
         state.wasRouteSafe = false;
         state.notificationUntil = 0;
-        sentry.x = sentry.toX;
-        sentry.direction = -1;
+        levelTwoIntro.hidden = true;
+        for (const sentry of [...levelOneSentries, ...levelTwoSentries]) {
+          sentry.x = sentry.toX;
+          sentry.direction = -1;
+        }
         progressFill.style.width = '0%';
         progressTrack.setAttribute('aria-valuenow', '0');
-        progressLabel.textContent = '0% · ROUTE';
-        nextLevelMessage.hidden = true;
+        progressLabel.textContent = level === 2 ? '0/2 LANES' : '0% · ROUTE';
         routeNotice.hidden = true;
+        state.currentRoute = getBeamRoute();
+        updateObjective(state.currentRoute);
         canvas.focus({ preventScroll: true });
       }
 
-      startButton.addEventListener('click', startGame);
-      restartButton.addEventListener('click', startGame);
-      nextLevelButton.addEventListener('click', () => { nextLevelMessage.hidden = false; });
+      startButton.addEventListener('click', () => startLevel(1));
+      restartButton.addEventListener('click', () => startLevel(state.level));
+      nextLevelButton.addEventListener('click', showLevelTwoIntro);
+      beginLevelTwoButton.addEventListener('click', () => startLevel(2));
+      replayLevelOneButton.addEventListener('click', () => startLevel(1));
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
       document.getElementById('turnRight').addEventListener('click', () => rotate(1));
 
       window.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && state.screen === 'title') { startGame(); return; }
+        if (event.key === 'Enter' && state.screen === 'title') { startLevel(1); return; }
+        if (event.key === 'Enter' && state.screen === 'level2-intro') { startLevel(2); return; }
         if (state.screen !== 'playing') return;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') rotate(-1);
