@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183c36">
+  <title>G1419: Luthier Periscope</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e9e3ce;
+      --muted: #a7b3a5;
+      --deep: #183c36;
+      --deepest: #102b28;
+      --copper: #db9957;
+      --line: rgba(232, 223, 195, .2);
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: clamp(14px, 3vw, 34px);
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(201, 143, 81, .14), transparent 52%),
+        repeating-linear-gradient(0deg, transparent 0 42px, rgba(235, 222, 188, .018) 43px 44px),
+        var(--deepest);
+    }
+
+    .game-shell {
+      width: min(1120px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #193832;
+      box-shadow: 0 26px 90px rgba(0, 0, 0, .34);
+    }
+
+    .masthead, .game-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+    }
+
+    .masthead { border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand-mark { color: var(--copper); font-size: 12px; font-weight: 800; letter-spacing: 2px; }
+    .brand-name { color: #d7ddc9; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+    .status { color: var(--muted); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; }
+    .status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #8ebc84; }
+
+    .stage {
+      position: relative;
+      overflow: hidden;
+      background: #ad7745;
+      aspect-ratio: 1200 / 720;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    .hud {
+      position: absolute;
+      z-index: 1;
+      top: 16px;
+      left: 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 12px;
+      border: 1px solid rgba(248, 238, 210, .28);
+      background: rgba(27, 49, 39, .82);
+      color: #f0e9d2;
+      font-size: clamp(9px, 1.2vw, 12px);
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(-5px);
+      transition: opacity .25s ease, transform .25s ease;
+      pointer-events: none;
+    }
+
+    .is-playing .hud { opacity: 1; transform: translateY(0); }
+    .hud-level { color: #f0b76d; font-weight: 800; white-space: nowrap; }
+    .hud-objective { color: #d4dfca; }
+
+    .title-screen {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: linear-gradient(90deg, rgba(12, 31, 27, .73), rgba(15, 35, 29, .45) 55%, rgba(15, 35, 29, .16));
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+
+    .title-screen[hidden] { display: none; }
+    .title-copy { width: min(470px, 100%); margin-right: auto; margin-left: clamp(16px, 8vw, 100px); animation: arrive .55s ease both; }
+    .eyebrow { margin: 0 0 12px; color: #f0b76d; font-size: 11px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+    h1 { max-width: 470px; margin: 0; color: #f4edda; font-family: Georgia, "Times New Roman", serif; font-size: clamp(34px, 6vw, 68px); font-weight: 500; line-height: .98; }
+    .subtitle { max-width: 340px; margin: 17px 0 25px; color: #d1d9c7; font-size: clamp(13px, 1.7vw, 16px); line-height: 1.55; }
+    .start-button {
+      min-height: 48px;
+      padding: 0 20px;
+      border: 1px solid #f0b76d;
+      background: #dc9956;
+      color: #23392f;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .18s ease, transform .18s ease;
+    }
+    .start-button:hover { background: #f0b76d; transform: translateY(-2px); }
+    .start-button:focus-visible, .aim-button:focus-visible { outline: 2px solid #fff3c9; outline-offset: 3px; }
+
+    .game-footer { min-height: 54px; color: var(--muted); font-size: 11px; }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    .controls-label { margin-right: 4px; letter-spacing: 1px; text-transform: uppercase; }
+    .key { padding: 4px 7px; border: 1px solid var(--line); color: #d9dece; font-size: 10px; }
+    .aim-buttons { display: flex; gap: 5px; }
+    .aim-button { width: 31px; height: 28px; border: 1px solid var(--line); background: transparent; color: #e5dfcb; font-size: 15px; cursor: pointer; }
+    .aim-button:hover { border-color: var(--copper); color: var(--copper); }
+
+    @keyframes arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 560px) {
+      .masthead, .game-footer { padding: 11px 12px; }
+      .brand { gap: 7px; }
+      .brand-name, .status { font-size: 9px; }
+      .hud { top: 8px; left: 8px; gap: 8px; padding: 7px 8px; }
+      .title-copy { margin-left: 4px; }
+      .subtitle { margin: 10px 0 14px; }
+      .start-button { min-height: 40px; padding: 0 14px; font-size: 10px; }
+      .game-footer { align-items: flex-start; }
+      .controls { gap: 5px; }
+      .key { padding: 4px 5px; }
+      .controls-label { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" id="gameShell">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark">G1419</span><span class="brand-name">Luthier's acoustic workshop</span></div>
+      <span class="status" id="statusLabel">Workshop closed</span>
+    </header>
+    <section class="stage" aria-label="Game workshop">
+      <canvas id="gameCanvas" aria-label="A wooden instrument workshop with an adjustable prism periscope"></canvas>
+      <div class="hud" aria-live="polite">
+        <span class="hud-level" id="levelLabel">LEVEL 01</span>
+        <span class="hud-objective" id="objectiveLabel">Aim the prism at the soundboard lens</span>
+      </div>
+      <div class="title-screen" id="titleScreen">
+        <div class="title-copy">
+          <p class="eyebrow">A small workshop puzzle</p>
+          <h1>G1419:<br>Luthier Periscope</h1>
+          <p class="subtitle">Set the soundboard singing. Turn the prism stalk and guide its light into the lens.</p>
+          <button class="start-button" id="startButton" type="button">Start Game <span aria-hidden="true">&#8594;</span></button>
+        </div>
+      </div>
+    </section>
+    <footer class="game-footer">
+      <div class="controls"><span class="controls-label">Turn stalk</span><span class="key">A</span><span class="key">D</span><span class="key">&#8592;</span><span class="key">&#8594;</span><span>or drag the prism</span></div>
+      <div class="aim-buttons" aria-label="Aim controls">
+        <button class="aim-button" id="turnLeft" type="button" aria-label="Turn prism left" title="Turn left">&#8592;</button>
+        <button class="aim-button" id="turnRight" type="button" aria-label="Turn prism right" title="Turn right">&#8594;</button>
+      </div>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const shell = document.getElementById('gameShell');
+      const titleScreen = document.getElementById('titleScreen');
+      const startButton = document.getElementById('startButton');
+      const statusLabel = document.getElementById('statusLabel');
+      const objectiveLabel = document.getElementById('objectiveLabel');
+      const world = { width: 1200, height: 720 };
+      const rig = { x: 600, y: 414, length: 158, angle: -Math.PI / 2 };
+      const lens = { x: 785, y: 229, radius: 25, angle: Math.atan2(229 - rig.y, 785 - rig.x) };
+      const state = { screen: 'title', level: 1, angle: rig.angle, solved: false, turnVelocity: 0, lastTime: 0, dust: [] };
+
+      for (let index = 0; index < 38; index++) {
+        state.dust.push({ x: Math.random() * world.width, y: Math.random() * 430, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 2 });
+      }
+
+      function resizeCanvas() {
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(bounds.width * ratio);
+        canvas.height = Math.round(bounds.height * ratio);
+        ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0);
+      }
+
+      function roundedRect(x, y, width, height, radius, fill, stroke) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+      }
+
+      function drawPlanks() {
+        const wall = ctx.createLinearGradient(0, 0, 0, 500);
+        wall.addColorStop(0, '#bd8852');
+        wall.addColorStop(1, '#8e5d38');
+        ctx.fillStyle = wall;
+        ctx.fillRect(0, 0, 1200, 505);
+        for (let row = 0; row < 7; row++) {
+          const y = 24 + row * 67;
+          ctx.fillStyle = row % 2 ? 'rgba(80, 44, 27, .09)' : 'rgba(255, 215, 151, .07)';
+          ctx.fillRect(0, y, 1200, 2);
+          for (let x = (row % 2) * 112 + 40; x < 1200; x += 265) {
+            ctx.fillStyle = 'rgba(73, 42, 27, .16)';
+            ctx.beginPath(); ctx.ellipse(x, y + 34, 30 + (x % 3) * 7, 2, -.04, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.fillStyle = '#533c2a'; ctx.fillRect(0, 493, 1200, 12);
+        const floor = ctx.createLinearGradient(0, 505, 0, 720);
+        floor.addColorStop(0, '#775036'); floor.addColorStop(1, '#493628');
+        ctx.fillStyle = floor; ctx.fillRect(0, 505, 1200, 215);
+        for (let row = 0; row < 4; row++) {
+          const y = 540 + row * 55;
+          ctx.strokeStyle = 'rgba(242, 195, 126, .12)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1200, y); ctx.stroke();
+          for (let x = (row % 2) * 150; x < 1200; x += 300) {
+            ctx.beginPath(); ctx.moveTo(x, y - 54); ctx.lineTo(x, y); ctx.stroke();
+          }
+        }
+      }
+
+      function drawWindow() {
+        ctx.save();
+        ctx.shadowColor = 'rgba(41, 31, 19, .45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+        roundedRect(65, 66, 224, 225, 5, '#533d2a');
+        ctx.restore();
+        const sky = ctx.createLinearGradient(72, 72, 275, 285);
+        sky.addColorStop(0, '#d6d49c'); sky.addColorStop(.55, '#b7cc9d'); sky.addColorStop(1, '#75917b');
+        roundedRect(77, 78, 200, 200, 2, sky);
+        ctx.fillStyle = 'rgba(246, 232, 174, .52)';
+        ctx.beginPath(); ctx.moveTo(80, 82); ctx.lineTo(180, 82); ctx.lineTo(277, 261); ctx.lineTo(277, 278); ctx.lineTo(255, 278); ctx.fill();
+        ctx.fillStyle = '#567355';
+        ctx.beginPath(); ctx.moveTo(77, 226); ctx.quadraticCurveTo(124, 183, 166, 222); ctx.quadraticCurveTo(220, 174, 277, 221); ctx.lineTo(277, 278); ctx.lineTo(77, 278); ctx.fill();
+        ctx.fillStyle = '#3d5845';
+        ctx.beginPath(); ctx.moveTo(77, 249); ctx.quadraticCurveTo(130, 212, 178, 246); ctx.quadraticCurveTo(225, 204, 277, 244); ctx.lineTo(277, 278); ctx.lineTo(77, 278); ctx.fill();
+        ctx.fillStyle = '#5b402a'; ctx.fillRect(172, 78, 9, 200); ctx.fillRect(77, 174, 200, 8);
+        ctx.fillRect(55, 286, 244, 13); ctx.fillStyle = '#d2a16b'; ctx.fillRect(64, 283, 225, 5);
+        ctx.fillStyle = 'rgba(250, 213, 139, .12)'; ctx.beginPath(); ctx.moveTo(280, 290); ctx.lineTo(465, 504); ctx.lineTo(220, 504); ctx.lineTo(120, 294); ctx.fill();
+      }
+
+      function drawGuitar(x, y, scale, color, angle) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
+        ctx.fillStyle = '#674128'; ctx.fillRect(-10, -120, 20, 125);
+        ctx.fillStyle = '#b98b51'; ctx.fillRect(-7, -119, 14, 108);
+        ctx.fillStyle = '#d9bc82'; ctx.fillRect(-13, -143, 26, 34);
+        ctx.fillStyle = '#473322'; ctx.fillRect(-2, -140, 4, 25);
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.ellipse(-18, -4, 24, 34, 0, 0, Math.PI * 2); ctx.ellipse(18, -4, 24, 34, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 24, 34, 39, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#402c20'; ctx.beginPath(); ctx.arc(0, 10, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 232, 181, .66)'; ctx.lineWidth = 1;
+        for (let string = -3; string <= 3; string += 2) { ctx.beginPath(); ctx.moveTo(string * 1.6, -132); ctx.lineTo(string * 1.7, 52); ctx.stroke(); }
+        ctx.fillStyle = '#e2c98e'; ctx.fillRect(-13, 47, 26, 4);
+        ctx.restore();
+      }
+
+      function drawViolin(x, y, scale) {
+        ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+        ctx.strokeStyle = '#593a27'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-48, -22); ctx.quadraticCurveTo(-15, -47, 0, -4); ctx.quadraticCurveTo(20, 27, 51, 42); ctx.stroke();
+        ctx.fillStyle = '#744729'; ctx.fillRect(-4, -57, 8, 77);
+        ctx.fillStyle = '#c9a56d'; ctx.fillRect(-5, -81, 10, 27);
+        ctx.fillStyle = '#a85f37';
+        ctx.beginPath(); ctx.moveTo(0, -7); ctx.bezierCurveTo(-31, -39, -49, -10, -29, 13); ctx.bezierCurveTo(-51, 43, -21, 64, 0, 43); ctx.bezierCurveTo(23, 65, 51, 42, 30, 13); ctx.bezierCurveTo(49, -11, 27, -39, 0, -7); ctx.fill();
+        ctx.strokeStyle = '#e1c28a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-1, -56); ctx.lineTo(-1, 48); ctx.moveTo(2, -56); ctx.lineTo(2, 48); ctx.stroke();
+        ctx.fillStyle = '#422d20'; ctx.beginPath(); ctx.arc(-12, 17, 3, 0, Math.PI * 2); ctx.arc(12, 17, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPegboard() {
+        roundedRect(836, 66, 294, 209, 4, '#a97a4e', '#61442d');
+        for (let row = 0; row < 5; row++) for (let col = 0; col < 9; col++) {
+          ctx.fillStyle = 'rgba(58, 39, 27, .42)'; ctx.beginPath(); ctx.arc(854 + col * 31, 83 + row * 31, 2, 0, Math.PI * 2); ctx.fill();
+        }
+        const tools = [
+          { x: 880, y: 101, h: 73, color: '#b7bdad' }, { x: 925, y: 96, h: 92, color: '#d7bd85' },
+          { x: 967, y: 104, h: 64, color: '#aeb8a9' }, { x: 1017, y: 97, h: 81, color: '#c58a56' },
+          { x: 1062, y: 106, h: 65, color: '#d4c399' }
+        ];
+        for (const tool of tools) {
+          ctx.strokeStyle = '#53412c'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tool.x, tool.y); ctx.lineTo(tool.x, tool.y + tool.h); ctx.stroke();
+          ctx.strokeStyle = tool.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tool.x, tool.y + 21); ctx.lineTo(tool.x, tool.y + tool.h); ctx.stroke();
+          ctx.fillStyle = '#dbc995'; ctx.beginPath(); ctx.arc(tool.x, tool.y, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        drawGuitar(1090, 373, .65, '#b77342', -.08);
+        drawViolin(902, 369, .74);
+      }
+
+      function drawRearBench() {
+        const top = ctx.createLinearGradient(0, 374, 0, 415);
+        top.addColorStop(0, '#d2a269'); top.addColorStop(1, '#945d35');
+        roundedRect(0, 379, 1200, 34, 3, top, '#69452d');
+        ctx.fillStyle = '#71492e'; ctx.fillRect(60, 412, 22, 111); ctx.fillRect(1115, 412, 22, 111);
+        ctx.fillStyle = '#ba8651'; ctx.fillRect(62, 417, 18, 8); ctx.fillRect(1117, 417, 18, 8);
+        ctx.strokeStyle = 'rgba(255, 218, 157, .28)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(25, 389); ctx.lineTo(1170, 389); ctx.stroke();
+        for (const x of [70, 1126]) { ctx.fillStyle = '#4c3627'; ctx.beginPath(); ctx.arc(x, 399, 3, 0, Math.PI * 2); ctx.fill(); }
+      }
+
+      function drawForegroundBench() {
+        ctx.fillStyle = 'rgba(38, 27, 20, .28)'; ctx.fillRect(0, 637, 1200, 83);
+        const top = ctx.createLinearGradient(0, 576, 0, 625);
+        top.addColorStop(0, '#d4a36a'); top.addColorStop(.18, '#b77d49'); top.addColorStop(1, '#805334');
+        roundedRect(-15, 577, 1230, 52, 5, top, '#543925');
+        ctx.fillStyle = 'rgba(255, 222, 172, .2)'; ctx.fillRect(0, 585, 1200, 3);
+        for (let x = 20; x < 1200; x += 160) {
+          ctx.strokeStyle = 'rgba(83, 48, 28, .2)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 606); ctx.bezierCurveTo(x + 35, 599, x + 55, 618, x + 95, 607); ctx.stroke();
+        }
+        ctx.fillStyle = '#593d29'; ctx.fillRect(66, 629, 28, 91); ctx.fillRect(1106, 629, 28, 91);
+        ctx.fillStyle = '#875a37'; ctx.fillRect(70, 635, 20, 8); ctx.fillRect(1110, 635, 20, 8);
+        drawGuitar(203, 584, .55, '#bd7745', .03);
+        drawViolin(1014, 569, .52);
+      }
+
+      function drawSmallDetails(time) {
+        ctx.fillStyle = '#5e402a';
+        roundedRect(338, 350, 103, 27, 3, '#694a31');
+        ctx.fillStyle = '#d1a76c'; ctx.fillRect(347, 355, 86, 5);
+        for (let index = 0; index < 5; index++) {
+          ctx.fillStyle = ['#d3b77f', '#b86d43', '#d2c49b', '#a7b092', '#c7814b'][index];
+          roundedRect(352 + index * 16, 363, 9, 9, 2, ctx.fillStyle);
+        }
+        ctx.fillStyle = '#543925'; ctx.fillRect(302, 336, 6, 42); ctx.fillRect(297, 334, 16, 4);
+        ctx.fillStyle = '#b9c9ad'; ctx.beginPath(); ctx.arc(305, 331, 4, 0, Math.PI * 2); ctx.fill();
+        for (const particle of state.dust) {
+          const drift = Math.sin(time * .0004 + particle.phase) * 11;
+          ctx.fillStyle = `rgba(255, 233, 178, ${.1 + (Math.sin(time * .001 + particle.phase) + 1) * .1})`;
+          ctx.beginPath(); ctx.arc(particle.x + drift, particle.y + Math.cos(time * .0003 + particle.phase) * 7, particle.size, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function drawRig(time) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(30, 21, 15, .3)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
+        roundedRect(425, 443, 350, 31, 6, '#593b27');
+        ctx.restore();
+        ctx.fillStyle = '#c5955b'; roundedRect(439, 436, 322, 20, 4, '#c5955b', '#6d482d');
+        ctx.fillStyle = '#795034'; roundedRect(477, 453, 246, 38, 3, '#795034');
+        ctx.fillStyle = '#513824'; roundedRect(507, 486, 186, 27, 3, '#513824');
+        ctx.fillStyle = '#c08c50'; roundedRect(538, 504, 124, 17, 3, '#c08c50');
+
+        ctx.save(); ctx.translate(600, 397);
+        ctx.fillStyle = '#593c29'; ctx.beginPath(); ctx.ellipse(0, 1, 143, 71, 0, 0, Math.PI * 2); ctx.fill();
+        const board = ctx.createLinearGradient(-115, -45, 114, 55);
+        board.addColorStop(0, '#e1bc7f'); board.addColorStop(.5, '#c79758'); board.addColorStop(1, '#a97643');
+        ctx.fillStyle = board; ctx.beginPath(); ctx.ellipse(0, 0, 136, 65, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#805634'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 0, 126, 57, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#68452c'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e2c58a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#422e20'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 244, 205, .78)'; ctx.lineWidth = 1;
+        for (let string = -3; string <= 3; string++) {
+          ctx.beginPath(); ctx.moveTo(string * 4, -48); ctx.lineTo(string * 4, 48); ctx.stroke();
+        }
+        ctx.strokeStyle = '#765034'; ctx.lineWidth = 2;
+        for (let fret = -3; fret <= 3; fret++) { ctx.beginPath(); ctx.moveTo(-66, fret * 13); ctx.lineTo(66, fret * 13); ctx.stroke(); }
+        ctx.restore();
+
+        const tip = { x: rig.x + Math.cos(state.angle) * rig.length, y: rig.y + Math.sin(state.angle) * rig.length };
+        const beamEnd = { x: rig.x + Math.cos(state.angle) * 261, y: rig.y + Math.sin(state.angle) * 261 };
+        const isAligned = Math.abs(state.angle - lens.angle) < .045;
+        state.solved = isAligned;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = isAligned ? 'rgba(255, 237, 158, .88)' : 'rgba(197, 235, 172, .43)';
+        ctx.shadowColor = isAligned ? 'rgba(255, 216, 112, .9)' : 'rgba(159, 211, 170, .4)';
+        ctx.shadowBlur = isAligned ? 24 : 12;
+        ctx.lineWidth = isAligned ? 7 : 5;
+        ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(beamEnd.x, beamEnd.y); ctx.stroke();
+        ctx.restore();
+
+        ctx.save(); ctx.translate(rig.x, rig.y); ctx.rotate(state.angle);
+        ctx.lineCap = 'round'; ctx.strokeStyle = '#513722'; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(rig.length, 8); ctx.stroke();
+        ctx.strokeStyle = '#bd8348'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(rig.length - 4, 5); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 222, 159, .6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(7, 2); ctx.lineTo(rig.length - 8, 2); ctx.stroke();
+        ctx.restore();
+
+        ctx.save(); ctx.translate(tip.x, tip.y);
+        ctx.rotate(state.angle + Math.PI / 4);
+        ctx.fillStyle = '#467568'; ctx.strokeStyle = '#d2b778'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(15, 0); ctx.lineTo(0, 17); ctx.lineTo(-15, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(204, 244, 193, .8)'; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(9, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        ctx.save(); ctx.translate(lens.x, lens.y);
+        const pulse = 1 + Math.sin(time * .004) * .06;
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = '#69462d'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d4b377'; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = isAligned ? '#fff1aa' : '#73968a'; ctx.beginPath(); ctx.arc(0, 0, lens.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = isAligned ? 'rgba(255, 255, 225, .95)' : 'rgba(218, 245, 208, .72)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#5a3f2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, lens.radius + 9, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#573a27'; ctx.beginPath(); ctx.arc(rig.x, rig.y, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d0a063'; ctx.beginPath(); ctx.arc(rig.x, rig.y, 9, 0, Math.PI * 2); ctx.fill();
+
+        if (isAligned) {
+          ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px Trebuchet MS, sans-serif'; ctx.fillStyle = '#fff0bd';
+          ctx.fillText('SOUND THROUGH', lens.x, lens.y - 47); ctx.restore();
+        }
+      }
+
+      function drawWorkshop(time) {
+        drawPlanks();
+        drawWindow();
+        drawPegboard();
+        drawSmallDetails(time);
+        drawRearBench();
+        drawRig(time);
+        drawForegroundBench();
+      }
+
+      function updateObjective() {
+        objectiveLabel.textContent = state.solved ? 'Lens aligned · soundboard resonating' : 'Aim the prism at the soundboard lens';
+      }
+
+      function gameLoop(time) {
+        const delta = state.lastTime ? Math.min((time - state.lastTime) / 1000, .05) : 0;
+        state.lastTime = time;
+        if (state.screen === 'playing') state.angle += state.turnVelocity * delta;
+        state.angle = Math.max(-2.7, Math.min(-.42, state.angle));
+        rig.angle = state.angle;
+        ctx.clearRect(0, 0, world.width, world.height);
+        drawWorkshop(time);
+        updateObjective();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function turn(amount) {
+        if (state.screen !== 'playing') return;
+        state.angle = Math.max(-2.7, Math.min(-.42, state.angle + amount));
+      }
+
+      function startGame() {
+        state.screen = 'playing';
+        shell.classList.add('is-playing');
+        titleScreen.hidden = true;
+        statusLabel.textContent = 'Level 01 · In progress';
+        canvas.focus({ preventScroll: true });
+      }
+
+      startButton.addEventListener('click', startGame);
+      document.getElementById('turnLeft').addEventListener('click', () => turn(-.09));
+      document.getElementById('turnRight').addEventListener('click', () => turn(.09));
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && state.screen === 'title') { startGame(); return; }
+        if (state.screen !== 'playing') return;
+        if (['ArrowLeft', 'ArrowRight', 'a', 'd', 'A', 'D'].includes(event.key)) event.preventDefault();
+        if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') turn(-.055);
+        if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') turn(.055);
+      });
+
+      let dragging = false;
+      canvas.addEventListener('pointerdown', (event) => {
+        if (state.screen !== 'playing') return;
+        dragging = true;
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener('pointerup', () => { dragging = false; });
+      canvas.addEventListener('pointercancel', () => { dragging = false; });
+      canvas.addEventListener('pointermove', (event) => {
+        if (!dragging || state.screen !== 'playing') return;
+        const bounds = canvas.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width * world.width;
+        const y = (event.clientY - bounds.top) / bounds.height * world.height;
+        state.angle = Math.max(-2.7, Math.min(-.42, Math.atan2(y - rig.y, x - rig.x)));
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
