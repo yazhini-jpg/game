@@ -106,6 +106,11 @@
     .prism-orientation-list[hidden] { display: none; }
     .prism-angle { flex: 1; padding: 5px 7px; border-left: 2px solid rgba(232, 223, 195, .35); background: rgba(232, 223, 195, .07); color: #c9d6c3; font-size: 9px; white-space: nowrap; }
     .prism-angle[data-selected="true"] { border-color: #f0b76d; color: #f0d39a; }
+    .string-bank-list { display: flex; flex: 1 1 100%; gap: 5px; }
+    .string-bank-list[hidden], .level-four-prisms[hidden] { display: none; }
+    .string-bank-status { flex: 1; padding: 4px 5px; border-left: 2px solid #ff8970; background: rgba(232, 223, 195, .07); color: #ffc1a8; font-size: 8px; text-align: center; white-space: nowrap; }
+    .string-bank-status[data-open="true"] { border-color: #9ccbd6; color: #c5eaf0; }
+    .level-four-intro-screen { background: rgba(10, 15, 20, .88); }
     .temperature-indicator { display: flex; flex: 1 1 100%; align-items: center; gap: 7px; padding: 4px 7px; border-left: 2px solid #f0b76d; background: rgba(232, 223, 195, .07); color: #ffd18c; font-size: 9px; }
     .temperature-indicator[data-phase="contraction"] { border-left-color: #9ccbd6; color: #c5eaf0; }
     .temperature-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: currentColor; }
@@ -195,10 +200,12 @@
       .end-copy { margin-left: 4px; }
       .level-two-intro-screen { padding: 12px; }
       .level-two-intro-screen .title-copy { width: 100%; margin: 0; }
+      .level-four-intro-screen .title-copy { min-width: 0; }
       .level-two-intro-screen .eyebrow { margin-bottom: 6px; font-size: 9px; letter-spacing: 2px; }
       .level-two-intro-screen h1 { max-width: none; font-size: 30px; line-height: 1; white-space: nowrap; }
       .level-two-intro-screen h1 br { display: none; }
       .level-three-intro-screen h1 { white-space: normal; }
+      .level-four-intro-screen h1 { white-space: normal; }
       .level-two-intro-screen .subtitle { max-width: none; margin: 8px 0 10px; font-size: 12px; line-height: 1.35; }
       .level-two-intro-screen .intro-actions { gap: 6px; }
       .level-two-intro-screen .start-button, .level-two-intro-screen .end-button { min-height: 36px; padding: 0 10px; font-size: 10px; }
@@ -245,6 +252,18 @@
           <span class="prism-angle" id="prismAngleA" data-selected="false">A · 45°</span>
           <span class="prism-angle" id="prismAngleB" data-selected="false">B · 45°</span>
           <span class="prism-angle" id="prismAngleC" data-selected="false">C · 45°</span>
+        </div>
+        <div class="level-four-prisms prism-orientation-list" id="levelFourPrisms" role="group" aria-label="Level 4 prism orientations" hidden>
+          <span class="prism-angle" id="levelFourPrismA" data-selected="false">A · 0°</span>
+          <span class="prism-angle" id="levelFourPrismB" data-selected="false">B · 45°</span>
+          <span class="prism-angle" id="levelFourPrismC" data-selected="false">C · 90°</span>
+          <span class="prism-angle" id="levelFourPrismD" data-selected="false">D · 135°</span>
+        </div>
+        <div class="string-bank-list" id="stringBankIndicators" role="group" aria-label="String route availability" hidden>
+          <span class="string-bank-status" id="stringBankStatusA">A · TAUT</span>
+          <span class="string-bank-status" id="stringBankStatusB">B · TAUT</span>
+          <span class="string-bank-status" id="stringBankStatusC">C · TAUT</span>
+          <span class="string-bank-status" id="stringBankStatusD">D · TAUT</span>
         </div>
         <div class="progress-row">
           <span id="progressLabel">0% · ROUTE</span>
@@ -294,6 +313,17 @@
           </div>
         </div>
       </div>
+      <div class="title-screen level-two-intro-screen level-four-intro-screen" id="levelFourIntro" hidden>
+        <div class="title-copy">
+          <p class="eyebrow">LEVEL 04 · DISSONANCE AND SENTRY NETWORK</p>
+          <h1>Four sections.<br>One resonant web.</h1>
+          <p class="subtitle">String tension now changes route access. Taut strings close crossings; slacken a bank, track the four patrols, and choose a prism path through the network.</p>
+          <div class="intro-actions">
+            <button class="start-button" id="beginLevelFour" type="button">Enter Level 4 <span aria-hidden="true">&#8594;</span></button>
+            <button class="end-button secondary" id="replayLevelThree" type="button">Replay Level 3</button>
+          </div>
+        </div>
+      </div>
     </section>
     <footer class="game-footer">
       <div class="controls"><span class="controls-label">Rotate</span><span class="key">&#8592;</span><span class="key">&#8593;</span><span class="key">&#8595;</span><span class="key">&#8594;</span><span>click prism · Space confirm</span></div>
@@ -312,6 +342,7 @@
       const endScreen = document.getElementById('endScreen');
       const levelTwoIntro = document.getElementById('levelTwoIntro');
       const levelThreeIntro = document.getElementById('levelThreeIntro');
+      const levelFourIntro = document.getElementById('levelFourIntro');
       const startButton = document.getElementById('startButton');
       const restartButton = document.getElementById('restartButton');
       const nextLevelButton = document.getElementById('nextLevelButton');
@@ -319,6 +350,8 @@
       const replayLevelOneButton = document.getElementById('replayLevelOne');
       const beginLevelThreeButton = document.getElementById('beginLevelThree');
       const replayLevelTwoButton = document.getElementById('replayLevelTwo');
+      const beginLevelFourButton = document.getElementById('beginLevelFour');
+      const replayLevelThreeButton = document.getElementById('replayLevelThree');
       const endEyebrow = document.getElementById('endEyebrow');
       const endTitle = document.getElementById('endTitle');
       const endMessage = document.getElementById('endMessage');
@@ -336,6 +369,10 @@
       const targetLowerState = document.getElementById('targetLowerState');
       const prismOrientationList = document.getElementById('prismOrientationList');
       const prismAngleLabels = ['prismAngleA', 'prismAngleB', 'prismAngleC'].map(id => document.getElementById(id));
+      const levelFourPrismList = document.getElementById('levelFourPrisms');
+      const levelFourPrismLabels = ['levelFourPrismA', 'levelFourPrismB', 'levelFourPrismC', 'levelFourPrismD'].map(id => document.getElementById(id));
+      const stringBankIndicators = document.getElementById('stringBankIndicators');
+      const stringBankStatusLabels = ['stringBankStatusA', 'stringBankStatusB', 'stringBankStatusC', 'stringBankStatusD'].map(id => document.getElementById(id));
       const temperatureIndicator = document.getElementById('temperatureIndicator');
       const temperatureLabel = document.getElementById('temperatureLabel');
       const temperatureCountdown = document.getElementById('temperatureCountdown');
@@ -346,6 +383,7 @@
       const rig = { x: 600, y: 414, length: 76 };
       const incomingSource = { x: 276, y: 90 };
       const levelThreeSource = { x: 100, y: 300 };
+      const levelFourSource = { x: 600, y: 80 };
       const lens = { x: 785, y: 229, radius: 25 };
       const levelOneSentries = [
         { x: 715, y: 379, radius: 14, fromX: 635, toX: 715, direction: -1, speed: 8, kind: 'sentry', name: 'patrolling sentry' }
@@ -399,7 +437,38 @@
         { phase: 'expansion', duration: 10 },
         { phase: 'contraction', duration: 7 }
       ];
-      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, temperatureScheduleIndex: 0, dust: [] };
+      const levelFourSections = [
+        { x: 120, y: 210, width: 410, height: 190, name: 'SECTION I · HAMMER RACK' },
+        { x: 670, y: 210, width: 410, height: 190, name: 'SECTION II · STRING LOOM' },
+        { x: 120, y: 430, width: 410, height: 190, name: 'SECTION III · SOUNDWELL' },
+        { x: 670, y: 430, width: 410, height: 190, name: 'SECTION IV · TUNING VAULT' }
+      ];
+      const levelFourPrismStations = [
+        { id: 'A', x: 600, y: 200, label: 'PRISM A', radius: 18 },
+        { id: 'B', x: 900, y: 200, label: 'PRISM B', radius: 18 },
+        { id: 'C', x: 900, y: 500, label: 'PRISM C', radius: 18 },
+        { id: 'D', x: 300, y: 500, label: 'PRISM D', radius: 18 }
+      ];
+      const levelFourStringBanks = [
+        { id: 'A', x: 750, y: 200, x1: 750, y1: 168, x2: 750, y2: 232 },
+        { id: 'B', x: 900, y: 350, x1: 865, y1: 350, x2: 935, y2: 350 },
+        { id: 'C', x: 600, y: 500, x1: 600, y1: 465, x2: 600, y2: 535 },
+        { id: 'D', x: 300, y: 320, x1: 265, y1: 320, x2: 335, y2: 320 }
+      ];
+      const levelFourCorridor = { id: 'network', name: 'resonant network', target: { x: 300, y: 120, radius: 20 } };
+      const levelFourObstacles = [
+        { x: 470, y: 330, radius: 24, kind: 'block', name: 'suspended hammer rack' },
+        { x: 735, y: 430, radius: 23, kind: 'block', name: 'braced soundboard' },
+        { x: 460, y: 565, radius: 24, kind: 'block', name: 'stacked tonewood' },
+        { x: 1050, y: 390, radius: 22, kind: 'block', name: 'tuning vault frame' }
+      ];
+      const levelFourSentries = [
+        { x: 350, y: 145, radius: 14, kind: 'sentry', name: 'hammer sentry', pattern: 'horizontal', min: 260, max: 460, direction: 1, speed: 18 },
+        { x: 1030, y: 270, radius: 14, kind: 'sentry', name: 'loom sentry', pattern: 'vertical', min: 230, max: 370, direction: 1, speed: 16 },
+        { x: 210, y: 560, radius: 14, kind: 'sentry', name: 'soundwell sentry', pattern: 'diagonal', progress: 0, direction: 1, speed: .14 },
+        { x: 780, y: 580, radius: 14, kind: 'sentry', name: 'vault sentry', pattern: 'horizontal', min: 730, max: 970, direction: -1, speed: 20 }
+      ];
+      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], levelFourSelectedPrismIndex: 0, levelFourPrismOrientations: [1, 1, 3, 1], levelFourStringTensions: [true, true, true, true], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, temperatureScheduleIndex: 0, dust: [] };
       let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
@@ -564,6 +633,103 @@
         ctx.strokeStyle = '#9ccbd6'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(1019, 392); ctx.lineTo(1019, 452); ctx.stroke();
         ctx.fillStyle = '#d8eee4'; ctx.beginPath(); ctx.arc(1019, 392, 6, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#e5c992'; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.fillText('WOOD / METAL', 988, 482);
+      }
+
+      function drawLevelFourBackground() {
+        for (let index = 0; index < levelFourSections.length; index++) {
+          const section = levelFourSections[index];
+          const gradient = ctx.createLinearGradient(0, section.y, 0, section.y + section.height);
+          gradient.addColorStop(0, '#725b4c'); gradient.addColorStop(.55, '#4d4038'); gradient.addColorStop(1, '#282d33');
+          roundedRect(section.x, section.y, section.width, section.height, 5, gradient, '#292d31');
+          ctx.fillStyle = 'rgba(230, 204, 165, .16)'; ctx.fillRect(section.x + 8, section.y + 8, section.width - 16, 3);
+          ctx.strokeStyle = 'rgba(199, 171, 138, .27)'; ctx.lineWidth = 2;
+          for (let x = section.x + 24; x < section.x + section.width - 18; x += 74) {
+            ctx.beginPath(); ctx.moveTo(x, section.y + 22); ctx.lineTo(x + 19, section.y + 22); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x + 32, section.y + section.height - 22, 3, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.fillStyle = '#c9aa7f'; ctx.font = 'bold 10px Trebuchet MS, sans-serif';
+          ctx.fillText(section.name, section.x + 16, section.y + section.height - 12);
+          ctx.fillStyle = '#1f2428';
+          ctx.fillRect(section.x + 25, section.y + section.height, 20, 28);
+          ctx.fillRect(section.x + section.width - 45, section.y + section.height, 20, 28);
+        }
+
+        const supports = [
+          { x: 600, y: 140, width: 42, height: 118 },
+          { x: 870, y: 200, width: 98, height: 36 },
+          { x: 870, y: 360, width: 36, height: 145 },
+          { x: 440, y: 480, width: 460, height: 38 },
+          { x: 280, y: 318, width: 40, height: 182 }
+        ];
+        for (const support of supports) {
+          roundedRect(support.x, support.y, support.width, support.height, 3, '#332d2a', '#8b7159');
+          ctx.strokeStyle = 'rgba(223, 195, 154, .35)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(support.x + 6, support.y + 6); ctx.lineTo(support.x + support.width - 6, support.y + support.height - 6); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(support.x + support.width - 6, support.y + 6); ctx.lineTo(support.x + 6, support.y + support.height - 6); ctx.stroke();
+        }
+
+        roundedRect(440, 88, 320, 52, 4, '#463832', '#a28a69');
+        ctx.fillStyle = '#c5a77d'; ctx.font = 'bold 11px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('DISSONANCE CHAMBER · TENSION LOOM', 600, 119);
+        for (let index = 0; index < 8; index++) {
+          ctx.strokeStyle = index % 2 ? 'rgba(197, 149, 103, .75)' : 'rgba(156, 203, 214, .58)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(455 + index * 42, 153); ctx.lineTo(455 + index * 42, 198); ctx.stroke();
+          ctx.fillStyle = '#bd9a70'; ctx.beginPath(); ctx.arc(455 + index * 42, 198, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        roundedRect(1030, 130, 102, 55, 4, '#292f35', '#7f8e90');
+        ctx.fillStyle = '#9ccbd6'; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('TUNING', 1081, 152); ctx.fillText('METER', 1081, 167);
+      }
+
+      function drawLevelFourStrings(route) {
+        for (let index = 0; index < levelFourStringBanks.length; index++) {
+          const bank = levelFourStringBanks[index];
+          const taut = state.levelFourStringTensions[index];
+          const hit = route.blocker && route.blocker.kind === 'string' && route.blocker.stringIndex === index;
+          const color = hit ? '#ff675f' : taut ? '#e5a56d' : '#9ccbd6';
+          const dx = bank.x2 - bank.x1;
+          const dy = bank.y2 - bank.y1;
+          const length = Math.hypot(dx, dy);
+          const normalX = -dy / length;
+          const normalY = dx / length;
+          ctx.save();
+          ctx.strokeStyle = color; ctx.lineWidth = hit ? 3 : 1.5;
+          ctx.shadowColor = color; ctx.shadowBlur = hit ? 12 : 4;
+          for (let string = -2; string <= 2; string++) {
+            const offset = string * 5;
+            const sag = taut ? 0 : 7;
+            ctx.beginPath();
+            ctx.moveTo(bank.x1 + normalX * offset, bank.y1 + normalY * offset);
+            ctx.quadraticCurveTo(bank.x + normalX * offset + dx / length * sag, bank.y + normalY * offset + dy / length * sag, bank.x2 + normalX * offset, bank.y2 + normalY * offset);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.fillStyle = color; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(`BANK ${bank.id} · ${taut ? 'TAUT' : 'SLACK'} · CLICK`, bank.x, bank.y - 13);
+        }
+      }
+
+      function drawLevelFourPrisms(route, time) {
+        for (let index = 0; index < levelFourPrismStations.length; index++) {
+          const station = levelFourPrismStations[index];
+          const selected = index === state.levelFourSelectedPrismIndex;
+          const color = selected ? '#f0c879' : '#9ccbd6';
+          ctx.save(); ctx.translate(station.x, station.y);
+          ctx.shadowColor = color; ctx.shadowBlur = selected ? 15 : 7;
+          ctx.fillStyle = '#332d2a'; ctx.strokeStyle = color; ctx.lineWidth = selected ? 3 : 2;
+          ctx.beginPath(); ctx.arc(0, 0, station.radius + (selected ? Math.sin(time * .004) * 1.4 : 0), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#45636a'; ctx.strokeStyle = '#d9c79d'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(11, 0); ctx.lineTo(0, 13); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.rotate(-Math.PI / 4 + state.levelFourPrismOrientations[index] * Math.PI / 4);
+          ctx.strokeStyle = '#fff0bd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = color; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(`${station.label} · ${state.levelFourPrismOrientations[index] * 45}°`, station.x, station.y + 34);
+        }
+        ctx.fillStyle = route.safe ? '#a7ed91' : '#d3b48a'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(route.safe ? 'NETWORK RESONATING' : 'SELECT · TURN · TRACE', 600, 670);
       }
 
       function drawLevelThreeInteractionPoints(route, time) {
@@ -747,6 +913,7 @@
 
       function getBeamRoute() {
         if (state.level === 3) return getLevelThreeBeamRoute();
+        if (state.level === 4) return getLevelFourBeamRoute();
         const corridor = getCurrentCorridor();
         const target = corridor.target;
         const thermal = getThermalCorridor(corridor);
@@ -805,6 +972,19 @@
         const radius = circle.radius + 3;
         if (perpendicular > radius) return null;
         return Math.max(1, along - Math.sqrt(radius * radius - perpendicular * perpendicular));
+      }
+
+      function raySegmentDistance(origin, direction, segment) {
+        const segmentX = segment.x2 - segment.x1;
+        const segmentY = segment.y2 - segment.y1;
+        const denominator = direction.x * segmentY - direction.y * segmentX;
+        if (Math.abs(denominator) < .0001) return null;
+        const offsetX = segment.x1 - origin.x;
+        const offsetY = segment.y1 - origin.y;
+        const distance = (offsetX * segmentY - offsetY * segmentX) / denominator;
+        const segmentProgress = (offsetX * direction.y - offsetY * direction.x) / denominator;
+        if (distance <= 1 || segmentProgress < 0 || segmentProgress > 1) return null;
+        return distance;
       }
 
       function getLevelThreeBeamRoute() {
@@ -888,6 +1068,79 @@
         };
       }
 
+      function getLevelFourBeamRoute() {
+        const corridor = levelFourCorridor;
+        let origin = { ...levelFourSource };
+        let direction = normalize(levelFourPrismStations[0].x - origin.x, levelFourPrismStations[0].y - origin.y);
+        const incident = { ...direction };
+        const segments = [];
+        const visitedPrisms = [];
+        let blocker = null;
+        let reachedTarget = false;
+
+        for (let step = 0; step <= levelFourPrismStations.length; step++) {
+          const end = rayToBounds(origin, direction);
+          const maxDistance = Math.hypot(end.x - origin.x, end.y - origin.y);
+          const prismHits = levelFourPrismStations.map((station, index) => {
+            if (visitedPrisms.includes(index)) return null;
+            const distance = rayCircleDistance(origin, direction, station);
+            return distance === null ? null : { kind: 'prism', target: station, index, distance };
+          }).filter(Boolean);
+          const objectHits = [...levelFourObstacles, ...levelFourSentries].map(target => {
+            const distance = rayCircleDistance(origin, direction, target);
+            return distance === null ? null : { kind: target.kind, target, distance };
+          }).filter(Boolean);
+          const stringHits = levelFourStringBanks.flatMap((bank, index) => {
+            if (!state.levelFourStringTensions[index]) return [];
+            const distance = raySegmentDistance(origin, direction, bank);
+            return distance === null ? [] : [{ kind: 'string', target: bank, index, distance }];
+          });
+          const targetDistance = rayCircleDistance(origin, direction, corridor.target);
+          const hits = [...prismHits, ...objectHits, ...stringHits,
+            ...(targetDistance === null ? [] : [{ kind: 'target', target: corridor.target, distance: targetDistance }])
+          ].filter(hit => hit.distance <= maxDistance).sort((first, second) => first.distance - second.distance);
+          const hit = hits[0];
+          if (!hit) {
+            segments.push({ start: origin, end });
+            break;
+          }
+          const impact = { x: origin.x + direction.x * hit.distance, y: origin.y + direction.y * hit.distance };
+          if (hit.kind !== 'prism' && hit.kind !== 'target') {
+            segments.push({ start: origin, end: impact });
+            blocker = { target: hit.target, distance: hit.distance, kind: hit.kind, stringIndex: hit.index };
+            break;
+          }
+          if (hit.kind === 'target') {
+            segments.push({ start: origin, end: impact });
+            reachedTarget = true;
+            break;
+          }
+          const prism = hit.target;
+          segments.push({ start: origin, end: { x: prism.x, y: prism.y } });
+          visitedPrisms.push(hit.index);
+          const angle = state.levelFourPrismOrientations[hit.index] * Math.PI / 4;
+          const normal = { x: Math.cos(angle), y: Math.sin(angle) };
+          const projection = direction.x * normal.x + direction.y * normal.y;
+          direction = normalize(2 * projection * normal.x - direction.x, 2 * projection * normal.y - direction.y);
+          origin = { x: prism.x, y: prism.y };
+        }
+
+        return {
+          corridor,
+          target: corridor.target,
+          incident,
+          reflected: direction,
+          segments,
+          visitedPrisms,
+          endpoint: segments.length ? segments[segments.length - 1].end : origin,
+          blocker,
+          alreadyCleared: false,
+          baseAligned: reachedTarget,
+          inCorridor: reachedTarget,
+          safe: reachedTarget && visitedPrisms.length === levelFourPrismStations.length && !blocker
+        };
+      }
+
       function getLevelThreeCollisionTargets() {
         return [...levelThreeObstacles, ...levelThreeMovingComponents, ...levelThreeSentries];
       }
@@ -895,6 +1148,7 @@
       function getCurrentCorridor() {
         if (state.level === 2) return levelTwoCorridors[Math.min(state.corridorIndex, levelTwoCorridors.length - 1)];
         if (state.level === 3) return levelThreeCorridors[state.activeStationIndex];
+        if (state.level === 4) return levelFourCorridor;
         return levelOneCorridor;
       }
 
@@ -916,11 +1170,13 @@
 
       function getActiveSentries() {
         if (state.level === 3) return levelThreeSentries;
+        if (state.level === 4) return levelFourSentries;
         return state.level === 2 ? levelTwoSentries : levelOneSentries;
       }
 
       function getActiveObstacles() {
         if (state.level === 3) return [...levelThreeObstacles, ...levelThreeMovingComponents];
+        if (state.level === 4) return levelFourObstacles;
         return state.level === 2 ? levelTwoObstacles : obstacles;
       }
 
@@ -988,6 +1244,16 @@
         if (state.level === 3) {
           ctx.restore();
           drawLevelThreeBeam(route);
+          return;
+        }
+        if (state.level === 4) {
+          ctx.restore();
+          drawLevelFourBeam(route);
+          return;
+        }
+        if (state.level === 4) {
+          ctx.restore();
+          drawLevelFourBeam(route);
           return;
         }
         if (state.level === 2) ctx.scale(state.temperaturePhase === 'expansion' ? 1.025 : .985, state.temperaturePhase === 'expansion' ? 1.025 : .985);
@@ -1115,6 +1381,39 @@
         }
       }
 
+      function drawLevelFourBeam(route) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const stringBank of levelFourStringBanks) {
+          const taut = state.levelFourStringTensions[levelFourStringBanks.indexOf(stringBank)];
+          ctx.strokeStyle = taut ? 'rgba(230, 165, 109, .2)' : 'rgba(156, 203, 214, .18)';
+          ctx.lineWidth = 2; ctx.setLineDash([6, 10]);
+          ctx.beginPath(); ctx.moveTo(levelFourSource.x, levelFourSource.y);
+          for (const station of levelFourPrismStations) ctx.lineTo(station.x, station.y);
+          ctx.lineTo(levelFourCorridor.target.x, levelFourCorridor.target.y); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        const color = route.blocker ? '#ff675f' : route.safe ? '#a7ed91' : '#f0c879';
+        ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = route.safe || route.blocker ? 22 : 13; ctx.lineWidth = route.safe ? 7 : 5;
+        for (const segment of route.segments) {
+          ctx.beginPath(); ctx.moveTo(segment.start.x, segment.start.y); ctx.lineTo(segment.end.x, segment.end.y); ctx.stroke();
+          const ray = normalize(segment.end.x - segment.start.x, segment.end.y - segment.start.y);
+          const length = Math.hypot(segment.end.x - segment.start.x, segment.end.y - segment.start.y);
+          if (length > 32) drawArrow(segment.start.x + ray.x * length * .62, segment.start.y + ray.y * length * .62, ray, color);
+        }
+        ctx.restore();
+        ctx.save(); ctx.shadowColor = '#fff1a8'; ctx.shadowBlur = 18; ctx.fillStyle = '#fff0ad';
+        ctx.beginPath(); ctx.arc(levelFourSource.x, levelFourSource.y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 242, 185, .9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(levelFourSource.x, levelFourSource.y, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        if (route.blocker) {
+          ctx.save(); ctx.strokeStyle = '#ffe1cc'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(route.endpoint.x, route.endpoint.y, 8, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       function drawSentry(route) {
         for (const sentry of getActiveSentries()) {
           const sentryBlocked = route.blocker && route.blocker.target === sentry;
@@ -1233,45 +1532,71 @@
         } else if (state.level === 3) {
           ctx.fillStyle = state.temperaturePhase === 'expansion' ? 'rgba(238, 139, 67, .065)' : 'rgba(88, 161, 185, .075)';
           ctx.fillRect(0, 0, world.width, world.height);
+        } else if (state.level === 4) {
+          ctx.fillStyle = 'rgba(11, 17, 24, .62)'; ctx.fillRect(0, 0, world.width, world.height);
+          ctx.fillStyle = 'rgba(190, 118, 79, .035)'; ctx.fillRect(0, 0, world.width, world.height);
         }
         drawWindow();
         if (state.level === 3) drawLevelThreeBackground();
+        else if (state.level === 4) drawLevelFourBackground();
         else {
           drawPegboard();
           drawSmallDetails(time);
           drawRearBench();
         }
+        if (state.level === 4) {
+          ctx.fillStyle = 'rgba(7, 12, 20, .2)';
+          ctx.fillRect(0, 0, world.width, world.height);
+        }
         drawRig(time, route);
-        if (state.level !== 3) drawForegroundBench();
+        if (state.level !== 3 && state.level !== 4) drawForegroundBench();
         drawBenchObstacles(route);
         if (state.level === 3) drawLevelThreeMovingComponents(route);
+        if (state.level === 4) drawLevelFourStrings(route);
         drawLaneReceivers(route, time);
         drawSentry(route);
-        drawBlockedBeam(route);
+        if (state.level < 3) drawBlockedBeam(route);
         if (state.level === 3) drawLevelThreeInteractionPoints(route, time);
+        if (state.level === 4) drawLevelFourPrisms(route, time);
       }
 
       function updateObjective(route = state.currentRoute || getBeamRoute()) {
         levelLabel.textContent = `LEVEL 0${state.level}`;
-        orientationLabel.textContent = state.level === 3 ? `PRISM ${String.fromCharCode(65 + state.selectedPrismIndex)} · ${state.prismOrientations[state.selectedPrismIndex] * 45}°` : `PRISM ${state.orientation * 45}°`;
+        orientationLabel.textContent = state.level === 4 ? `PRISM ${String.fromCharCode(65 + state.levelFourSelectedPrismIndex)} · ${state.levelFourPrismOrientations[state.levelFourSelectedPrismIndex] * 45}°` : state.level === 3 ? `PRISM ${String.fromCharCode(65 + state.selectedPrismIndex)} · ${state.prismOrientations[state.selectedPrismIndex] * 45}°` : `PRISM ${state.orientation * 45}°`;
         prismOrientationList.hidden = state.level !== 3;
+        levelFourPrismList.hidden = state.level !== 4;
+        stringBankIndicators.hidden = state.level !== 4;
         if (state.level === 3) {
           for (let index = 0; index < prismAngleLabels.length; index++) {
             prismAngleLabels[index].textContent = `${String.fromCharCode(65 + index)} · ${state.prismOrientations[index] * 45}°`;
             prismAngleLabels[index].dataset.selected = String(index === state.selectedPrismIndex);
           }
         }
+        if (state.level === 4) {
+          for (let index = 0; index < levelFourPrismLabels.length; index++) {
+            levelFourPrismLabels[index].textContent = `${String.fromCharCode(65 + index)} · ${state.levelFourPrismOrientations[index] * 45}°`;
+            levelFourPrismLabels[index].dataset.selected = String(index === state.levelFourSelectedPrismIndex);
+            const taut = state.levelFourStringTensions[index];
+            stringBankStatusLabels[index].textContent = `${String.fromCharCode(65 + index)} · ${taut ? 'TAUT' : 'SLACK'}`;
+            stringBankStatusLabels[index].dataset.open = String(!taut);
+          }
+        }
         updateTemperatureIndicator();
         const completedRoutes = state.completedCorridors.filter(Boolean).length;
-        const progress = state.screen === 'complete' ? 100 : state.level === 3 ? completedRoutes * 100 / 3 + (route.safe ? 8 : 0) : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
+        const slackStrings = state.levelFourStringTensions.filter(taut => !taut).length;
+        const progress = state.screen === 'complete' ? 100 : state.level === 4 ? (slackStrings + (route.visitedPrisms ? route.visitedPrisms.length / 4 : 0)) * 50 : state.level === 3 ? completedRoutes * 100 / 3 + (route.safe ? 8 : 0) : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
         progressFill.style.width = `${progress}%`;
         progressTrack.setAttribute('aria-valuenow', String(progress));
         progressTrack.setAttribute('aria-label', `Level ${state.level} progress`);
-        progressLabel.textContent = state.level === 3 ? `${state.screen === 'complete' ? 3 : completedRoutes}/3 PASSAGES` : state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        progressLabel.textContent = state.level === 4 ? `${slackStrings}/4 STRINGS SLACK` : state.level === 3 ? `${state.screen === 'complete' ? 3 : completedRoutes}/3 PASSAGES` : state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
         updateTargetIndicators(route);
         if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
         else if (state.screen === 'failed') objectiveLabel.textContent = 'Beam hit the sentry · restart to try again';
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
+        else if (state.level === 4 && route.safe) objectiveLabel.textContent = 'Network aligned · press Space to confirm';
+        else if (state.level === 4 && route.blocker && route.blocker.kind === 'string') objectiveLabel.textContent = `String bank ${route.blocker.target.id} is taut · click the bank to slacken it`;
+        else if (state.level === 4 && route.blocker) objectiveLabel.textContent = `${route.blocker.target.name} blocks the resonant network`;
+        else if (state.level === 4) objectiveLabel.textContent = `Select a prism and tune the ${route.visitedPrisms.length}/4 reflection chain`;
         else if (state.level === 3 && route.alreadyCleared) objectiveLabel.textContent = 'Passage cleared · select another prism point';
         else if (state.level === 3 && route.safe) objectiveLabel.textContent = `${route.corridor.name} aligned · press Space to confirm`;
         else if (state.level === 3 && route.blocker) objectiveLabel.textContent = `${route.blocker.target.name} blocks the ${route.corridor.name} · wait for clearance`;
@@ -1324,6 +1649,7 @@
         updateTemperature(delta);
         if (state.screen === 'playing') {
           if (state.level === 3) updateLevelThreeHazards(delta);
+          else if (state.level === 4) updateLevelFourHazards(delta);
           else for (const sentry of getActiveSentries()) {
               sentry.x += sentry.direction * sentry.speed * delta;
               if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
@@ -1338,7 +1664,7 @@
         if (route.safe && !state.wasRouteSafe) state.notificationUntil = time + 1900;
         state.wasRouteSafe = route.safe;
         routeNotice.hidden = state.screen !== 'playing' || time >= state.notificationUntil;
-        if (state.screen === 'playing' && state.level !== 3 && route.blocker && route.blocker.target.kind === 'sentry') failLevel();
+        if (state.screen === 'playing' && state.level < 3 && route.blocker && route.blocker.target.kind === 'sentry') failLevel();
         ctx.clearRect(0, 0, world.width, world.height);
         drawWorkshop(time, route);
         updateObjective(route);
@@ -1416,8 +1742,49 @@
         thermalBarrier.x = 840; thermalBarrier.y = 330;
       }
 
+      function updateLevelFourHazards(delta) {
+        for (const sentry of levelFourSentries) {
+          if (sentry.pattern === 'vertical') {
+            sentry.y += sentry.direction * sentry.speed * delta;
+            if (sentry.y >= sentry.max || sentry.y <= sentry.min) {
+              sentry.y = Math.max(sentry.min, Math.min(sentry.max, sentry.y));
+              sentry.direction *= -1;
+            }
+          } else if (sentry.pattern === 'diagonal') {
+            sentry.progress += sentry.direction * sentry.speed * delta;
+            if (sentry.progress >= 1 || sentry.progress <= 0) {
+              sentry.progress = Math.max(0, Math.min(1, sentry.progress));
+              sentry.direction *= -1;
+            }
+            sentry.x = 210 + sentry.progress * 80;
+            sentry.y = 555 + sentry.progress * 70;
+          } else {
+            sentry.x += sentry.direction * sentry.speed * delta;
+            if (sentry.x >= sentry.max || sentry.x <= sentry.min) {
+              sentry.x = Math.max(sentry.min, Math.min(sentry.max, sentry.x));
+              sentry.direction *= -1;
+            }
+          }
+        }
+      }
+
+      function resetLevelFourHazards() {
+        const [rack, loom, soundwell, vault] = levelFourSentries;
+        rack.x = 350; rack.direction = 1;
+        loom.y = loom.min; loom.direction = 1;
+        soundwell.progress = 0; soundwell.x = 210; soundwell.y = 555; soundwell.direction = 1;
+        vault.x = vault.max; vault.direction = -1;
+      }
+
       function rotate(direction) {
         if (state.screen !== 'playing' || state.solved) return;
+        if (state.level === 4) {
+          state.levelFourPrismOrientations[state.levelFourSelectedPrismIndex] = (state.levelFourPrismOrientations[state.levelFourSelectedPrismIndex] + direction + 8) % 8;
+          state.orientation = state.levelFourPrismOrientations[state.levelFourSelectedPrismIndex];
+          state.currentRoute = getBeamRoute();
+          updateObjective(state.currentRoute);
+          return;
+        }
         if (state.level === 3) {
           state.prismOrientations[state.selectedPrismIndex] = (state.prismOrientations[state.selectedPrismIndex] + direction + 8) % 8;
           state.orientation = state.prismOrientations[state.selectedPrismIndex];
@@ -1437,7 +1804,7 @@
         if (state.screen !== 'playing' || state.solved) return;
         const route = getBeamRoute();
         state.currentRoute = route;
-        if (state.level === 3 && route.blocker && route.blocker.target.kind === 'sentry') {
+        if ((state.level === 3 || state.level === 4) && route.blocker && route.blocker.target.kind === 'sentry') {
           failLevel();
           return;
         }
@@ -1482,8 +1849,8 @@
         nextLevelMessage.hidden = true;
         if (result === 'complete') {
           endEyebrow.textContent = `LEVEL 0${state.level} COMPLETE`;
-          endTitle.textContent = state.level === 3 ? 'Three Passages Cleared' : state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
-          endMessage.textContent = state.level === 3 ? 'You traced all three routes through the thermal chamber.' : state.level === 2 ? 'You guided the beam safely through both workshop lanes.' : 'You guided the light through the corridor and past the patrol.';
+          endTitle.textContent = state.level === 4 ? 'Network Recalibrated' : state.level === 3 ? 'Three Passages Cleared' : state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
+          endMessage.textContent = state.level === 4 ? 'You slackened the string crossings and tuned the beam through all four sections.' : state.level === 3 ? 'You traced all three routes through the thermal chamber.' : state.level === 2 ? 'You guided the beam safely through both workshop lanes.' : 'You guided the light through the corridor and past the patrol.';
         } else {
           endEyebrow.textContent = `LEVEL 0${state.level} FAILED`;
           endTitle.textContent = 'The Sentry Caught the Beam';
@@ -1570,6 +1937,23 @@
         beginLevelThreeButton.focus({ preventScroll: true });
       }
 
+      function showLevelFourIntro() {
+        state.screen = 'level4-intro';
+        state.level = 4;
+        state.levelFourSelectedPrismIndex = 0;
+        state.levelFourPrismOrientations = [1, 1, 3, 1];
+        state.levelFourStringTensions = [true, true, true, true];
+        state.solved = false;
+        resetLevelFourHazards();
+        endScreen.hidden = true;
+        levelThreeIntro.hidden = true;
+        levelFourIntro.hidden = false;
+        statusLabel.textContent = 'Level 04 · Network briefing';
+        state.currentRoute = getBeamRoute();
+        updateObjective(state.currentRoute);
+        beginLevelFourButton.focus({ preventScroll: true });
+      }
+
       function startLevel(level) {
         initializeAudio();
         state.screen = 'playing';
@@ -1579,13 +1963,20 @@
         state.completedCorridors = [false, false, false];
         state.selectedPrismIndex = 0;
         if (level === 3) state.prismOrientations = [1, 1, 1];
+        levelFourIntro.hidden = true;
+        if (level === 4) {
+          state.levelFourSelectedPrismIndex = 0;
+          state.levelFourPrismOrientations = [1, 1, 3, 1];
+          state.levelFourStringTensions = [true, true, true, true];
+          resetLevelFourHazards();
+        }
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
         endScreen.hidden = true;
         levelTwoIntro.hidden = true;
         levelThreeIntro.hidden = true;
-        statusLabel.textContent = `Level 0${level} · ${level === 2 ? 'Upper lane active' : level === 3 ? 'Chamber active' : 'Patrol active'}`;
-        state.orientation = level === 2 || level === 3 ? 2 : 1;
+        statusLabel.textContent = `Level 0${level} · ${level === 2 ? 'Upper lane active' : level === 3 ? 'Chamber active' : level === 4 ? 'Network active' : 'Patrol active'}`;
+        state.orientation = level === 2 || level === 3 ? 2 : level === 4 ? state.levelFourPrismOrientations[0] : 1;
         state.angle = state.orientation * Math.PI / 4;
         state.solved = false;
         state.selected = false;
@@ -1605,7 +1996,7 @@
         }
         progressFill.style.width = '0%';
         progressTrack.setAttribute('aria-valuenow', '0');
-        progressLabel.textContent = level === 3 ? '0/3 PASSAGES' : level === 2 ? '0/2 LANES' : '0% · ROUTE';
+        progressLabel.textContent = level === 4 ? '0/4 STRINGS SLACK' : level === 3 ? '0/3 PASSAGES' : level === 2 ? '0/2 LANES' : '0% · ROUTE';
         routeNotice.hidden = true;
         state.currentRoute = getBeamRoute();
         updateObjective(state.currentRoute);
@@ -1623,6 +2014,10 @@
           showLevelThreeIntro();
           return;
         }
+        if (state.level === 3) {
+          showLevelFourIntro();
+          return;
+        }
         nextLevelMessage.textContent = `Level ${state.level + 1} is not available yet.`;
         nextLevelMessage.hidden = false;
       });
@@ -1630,6 +2025,8 @@
       replayLevelOneButton.addEventListener('click', () => startLevel(1));
       beginLevelThreeButton.addEventListener('click', () => startLevel(3));
       replayLevelTwoButton.addEventListener('click', () => startLevel(2));
+      beginLevelFourButton.addEventListener('click', () => startLevel(4));
+      replayLevelThreeButton.addEventListener('click', () => startLevel(3));
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
       document.getElementById('turnRight').addEventListener('click', () => rotate(1));
 
@@ -1637,6 +2034,7 @@
         if (event.key === 'Enter' && state.screen === 'title') { startLevel(1); return; }
         if (event.key === 'Enter' && state.screen === 'level2-intro') { startLevel(2); return; }
         if (event.key === 'Enter' && state.screen === 'level3-intro') { startLevel(3); return; }
+        if (event.key === 'Enter' && state.screen === 'level4-intro') { startLevel(4); return; }
         if (state.screen !== 'playing') return;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') rotate(-1);
@@ -1649,6 +2047,30 @@
         const bounds = canvas.getBoundingClientRect();
         const x = (event.clientX - bounds.left) / bounds.width * world.width;
         const y = (event.clientY - bounds.top) / bounds.height * world.height;
+        if (state.level === 4) {
+          const bankIndex = levelFourStringBanks.findIndex(bank => {
+            const dx = bank.x2 - bank.x1;
+            const dy = bank.y2 - bank.y1;
+            const lengthSquared = dx * dx + dy * dy;
+            const progress = Math.max(0, Math.min(1, ((x - bank.x1) * dx + (y - bank.y1) * dy) / lengthSquared));
+            return Math.hypot(x - (bank.x1 + progress * dx), y - (bank.y1 + progress * dy)) <= 22;
+          });
+          if (bankIndex >= 0) {
+            state.levelFourStringTensions[bankIndex] = !state.levelFourStringTensions[bankIndex];
+            playAudioCue(state.levelFourStringTensions[bankIndex] ? 'miss' : 'target');
+            state.currentRoute = getBeamRoute();
+            updateObjective(state.currentRoute);
+            return;
+          }
+          const prismIndex = levelFourPrismStations.findIndex(station => Math.hypot(x - station.x, y - station.y) <= 32);
+          if (prismIndex >= 0) {
+            state.levelFourSelectedPrismIndex = prismIndex;
+            state.orientation = state.levelFourPrismOrientations[prismIndex];
+            state.currentRoute = getBeamRoute();
+            updateObjective(state.currentRoute);
+            return;
+          }
+        }
         if (state.level === 3) {
           const stationIndex = levelThreeStations.findIndex(station => Math.hypot(x - station.x, y - station.y) <= 32);
           if (stationIndex >= 0) {
