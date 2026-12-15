@@ -70,8 +70,10 @@
       top: 16px;
       left: 18px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 14px;
+      max-width: min(94%, 600px);
       padding: 9px 12px;
       border: 1px solid rgba(248, 238, 210, .28);
       background: rgba(27, 49, 39, .82);
@@ -88,7 +90,10 @@
     .is-playing .hud { opacity: 1; transform: translateY(0); }
     .hud-level { color: #f0b76d; font-weight: 800; white-space: nowrap; }
     .hud-orientation { color: #f0d39a; white-space: nowrap; }
-    .hud-objective { color: #d4dfca; }
+    .hud-objective { flex-basis: 100%; color: #d4dfca; }
+    .progress-row { display: flex; align-items: center; gap: 9px; width: 100%; color: #c9d6c3; font-size: 9px; font-weight: 800; }
+    .progress-track { flex: 1; height: 6px; overflow: hidden; background: rgba(232, 223, 195, .2); }
+    .progress-fill { display: block; width: 0; height: 100%; background: #a7ed91; transition: width .25s ease; }
 
     .route-notice {
       position: absolute;
@@ -122,6 +127,16 @@
 
     .title-screen[hidden] { display: none; }
     .title-copy { width: min(470px, 100%); margin-right: auto; margin-left: clamp(16px, 8vw, 100px); animation: arrive .55s ease both; }
+    .end-screen { z-index: 3; background: rgba(14, 34, 29, .84); }
+    .end-copy { width: min(460px, 100%); margin-right: auto; margin-left: clamp(16px, 8vw, 100px); animation: arrive .35s ease both; }
+    .end-copy h2 { margin: 0; color: #f4edda; font-family: Georgia, "Times New Roman", serif; font-size: clamp(32px, 5vw, 54px); font-weight: 500; line-height: 1; }
+    .end-message, .next-message { max-width: 390px; margin: 14px 0 22px; color: #d1d9c7; font-size: 14px; line-height: 1.5; }
+    .next-message { color: #f0c879; }
+    .end-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .end-button { min-height: 44px; padding: 0 16px; border: 1px solid #f0b76d; background: #dc9956; color: #23392f; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+    .end-button.secondary { border-color: rgba(232, 223, 195, .46); background: rgba(27, 49, 39, .82); color: #f0e9d2; }
+    .end-button:hover { filter: brightness(1.12); }
+    .end-button:focus-visible { outline: 2px solid #fff3c9; outline-offset: 3px; }
     .eyebrow { margin: 0 0 12px; color: #f0b76d; font-size: 11px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
     h1 { max-width: 470px; margin: 0; color: #f4edda; font-family: Georgia, "Times New Roman", serif; font-size: clamp(34px, 6vw, 68px); font-weight: 500; line-height: .98; }
     .subtitle { max-width: 340px; margin: 17px 0 25px; color: #d1d9c7; font-size: clamp(13px, 1.7vw, 16px); line-height: 1.55; }
@@ -155,8 +170,9 @@
       .masthead, .game-footer { padding: 11px 12px; }
       .brand { gap: 7px; }
       .brand-name, .status { font-size: 9px; }
-      .hud { top: 8px; left: 8px; gap: 8px; padding: 7px 8px; }
+      .hud { top: 8px; left: 8px; gap: 7px 9px; padding: 7px 8px; }
       .title-copy { margin-left: 4px; }
+      .end-copy { margin-left: 4px; }
       .subtitle { margin: 10px 0 14px; }
       .start-button { min-height: 40px; padding: 0 14px; font-size: 10px; }
       .game-footer { align-items: flex-start; }
@@ -181,15 +197,31 @@
       <div class="hud" aria-live="polite">
         <span class="hud-level" id="levelLabel">LEVEL 01</span>
         <span class="hud-orientation" id="orientationLabel">PRISM 0°</span>
-        <span class="hud-objective" id="objectiveLabel">Aim the prism at the soundboard lens</span>
+        <span class="hud-objective" id="objectiveLabel">Objective: Identify the safe corridor</span>
+        <div class="progress-row">
+          <span id="progressLabel">0% · ROUTE</span>
+          <div class="progress-track" id="progressTrack" role="progressbar" aria-label="Level 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill" id="progressFill"></span></div>
+        </div>
       </div>
       <div class="route-notice" id="routeNotice" role="status" aria-live="polite" hidden>Safe corridor identified</div>
       <div class="title-screen" id="titleScreen">
         <div class="title-copy">
           <p class="eyebrow">A small workshop puzzle</p>
           <h1>G1419:<br>Luthier Periscope</h1>
-          <p class="subtitle">Set the soundboard singing. Turn the prism stalk and guide its light into the lens.</p>
+          <p class="subtitle">Watch the patrol. Turn the prism and guide the beam through the marked safe corridor.</p>
           <button class="start-button" id="startButton" type="button">Start Game <span aria-hidden="true">&#8594;</span></button>
+        </div>
+      </div>
+      <div class="title-screen end-screen" id="endScreen" hidden aria-live="assertive">
+        <div class="end-copy">
+          <p class="eyebrow" id="endEyebrow">LEVEL 01</p>
+          <h2 id="endTitle">Level Complete</h2>
+          <p class="end-message" id="endMessage">The beam found the safe corridor.</p>
+          <p class="next-message" id="nextLevelMessage" role="status" hidden>Level 2 is not available yet.</p>
+          <div class="end-actions">
+            <button class="end-button" id="restartButton" type="button">Restart Level</button>
+            <button class="end-button secondary" id="nextLevelButton" type="button" hidden>Next Level</button>
+          </div>
         </div>
       </div>
     </section>
@@ -207,22 +239,32 @@
       const ctx = canvas.getContext('2d');
       const shell = document.getElementById('gameShell');
       const titleScreen = document.getElementById('titleScreen');
+      const endScreen = document.getElementById('endScreen');
       const startButton = document.getElementById('startButton');
+      const restartButton = document.getElementById('restartButton');
+      const nextLevelButton = document.getElementById('nextLevelButton');
+      const nextLevelMessage = document.getElementById('nextLevelMessage');
+      const endEyebrow = document.getElementById('endEyebrow');
+      const endTitle = document.getElementById('endTitle');
+      const endMessage = document.getElementById('endMessage');
       const statusLabel = document.getElementById('statusLabel');
       const objectiveLabel = document.getElementById('objectiveLabel');
       const orientationLabel = document.getElementById('orientationLabel');
+      const progressTrack = document.getElementById('progressTrack');
+      const progressFill = document.getElementById('progressFill');
+      const progressLabel = document.getElementById('progressLabel');
       const routeNotice = document.getElementById('routeNotice');
       const world = { width: 1200, height: 720 };
       const rig = { x: 600, y: 414, length: 76 };
       const incomingSource = { x: 276, y: 90 };
       const lens = { x: 785, y: 229, radius: 25 };
-      const sentry = { x: 635, y: 379, radius: 14, fromX: 635, toX: 715, direction: 1, speed: 14 };
+      const sentry = { x: 715, y: 379, radius: 14, fromX: 635, toX: 715, direction: -1, speed: 8 };
       const obstacles = [
         { x: 750, y: 565, radius: 24, kind: 'clamp', name: 'bench clamp' },
         { x: 450, y: 565, radius: 24, kind: 'caddy', name: 'tool caddy' },
         { x: incomingSource.x, y: incomingSource.y, radius: 17, kind: 'source', name: 'light source' }
       ];
-      const state = { screen: 'title', level: 1, orientation: 0, angle: 0, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
+      const state = { screen: 'title', level: 1, orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, dust: [] };
 
       for (let index = 0; index < 38; index++) {
         state.dust.push({ x: Math.random() * world.width, y: Math.random() * 430, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 2 });
@@ -645,7 +687,13 @@
 
       function updateObjective(route = state.currentRoute || getBeamRoute()) {
         orientationLabel.textContent = `PRISM ${state.orientation * 45}°`;
-        if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
+        const progress = state.screen === 'complete' ? 100 : route.safe ? 80 : 0;
+        progressFill.style.width = `${progress}%`;
+        progressTrack.setAttribute('aria-valuenow', String(progress));
+        progressLabel.textContent = `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
+        else if (state.screen === 'failed') objectiveLabel.textContent = 'Beam hit the sentry · restart to try again';
+        else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
         else if (route.safe) objectiveLabel.textContent = 'Safe corridor found · press Space to confirm';
         else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = 'Sentry blocks this route · wait for an opening';
         else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
@@ -667,11 +715,8 @@
         state.routeSafe = route.safe;
         if (route.safe && !state.wasRouteSafe) state.notificationUntil = time + 1900;
         state.wasRouteSafe = route.safe;
-        routeNotice.hidden = time >= state.notificationUntil;
-        if (state.solved && !route.safe) {
-          state.solved = false;
-          statusLabel.textContent = 'Level 01 · Patrol active';
-        }
+        routeNotice.hidden = state.screen !== 'playing' || time >= state.notificationUntil;
+        if (state.screen === 'playing' && route.blocker && route.blocker.target.kind === 'sentry') failLevel();
         ctx.clearRect(0, 0, world.width, world.height);
         drawWorkshop(time, route);
         updateObjective(route);
@@ -691,32 +736,77 @@
         if (state.screen !== 'playing' || state.solved) return;
         const route = getBeamRoute();
         state.currentRoute = route;
-        state.solved = route.safe;
-        state.feedback = state.solved ? '' : 'Route is not clear';
-        statusLabel.textContent = state.solved ? 'Safe corridor confirmed' : 'Patrol active';
+        if (route.safe) {
+          completeLevel();
+          return;
+        }
+        state.feedback = 'Route is not clear';
+        statusLabel.textContent = 'Level 01 · Patrol active';
         updateObjective(route);
+      }
+
+      function showEndScreen(result) {
+        endScreen.dataset.result = result;
+        endScreen.hidden = false;
+        nextLevelMessage.hidden = true;
+        nextLevelButton.hidden = result !== 'complete';
+        if (result === 'complete') {
+          endEyebrow.textContent = 'LEVEL 01 COMPLETE';
+          endTitle.textContent = 'Safe Passage';
+          endMessage.textContent = 'You guided the light through the corridor and past the patrol.';
+        } else {
+          endEyebrow.textContent = 'LEVEL 01 FAILED';
+          endTitle.textContent = 'The Sentry Caught the Beam';
+          endMessage.textContent = 'The corridor was not clear. Restart and watch the patrol before confirming.';
+        }
+        restartButton.focus({ preventScroll: true });
+      }
+
+      function completeLevel() {
+        state.screen = 'complete';
+        state.solved = true;
+        routeNotice.hidden = true;
+        statusLabel.textContent = 'Level 01 · Complete';
+        updateObjective(state.currentRoute);
+        showEndScreen('complete');
+      }
+
+      function failLevel() {
+        state.screen = 'failed';
+        state.solved = false;
+        routeNotice.hidden = true;
+        statusLabel.textContent = 'Level 01 · Failed';
+        updateObjective(state.currentRoute);
+        showEndScreen('failed');
       }
 
       function startGame() {
         state.screen = 'playing';
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
+        endScreen.hidden = true;
         statusLabel.textContent = 'Level 01 · Patrol active';
-        state.orientation = 0;
-        state.angle = 0;
+        state.orientation = 1;
+        state.angle = Math.PI / 4;
         state.solved = false;
         state.selected = false;
         state.feedback = '';
         state.lastTime = 0;
         state.wasRouteSafe = false;
         state.notificationUntil = 0;
-        sentry.x = sentry.fromX;
-        sentry.direction = 1;
+        sentry.x = sentry.toX;
+        sentry.direction = -1;
+        progressFill.style.width = '0%';
+        progressTrack.setAttribute('aria-valuenow', '0');
+        progressLabel.textContent = '0% · ROUTE';
+        nextLevelMessage.hidden = true;
         routeNotice.hidden = true;
         canvas.focus({ preventScroll: true });
       }
 
       startButton.addEventListener('click', startGame);
+      restartButton.addEventListener('click', startGame);
+      nextLevelButton.addEventListener('click', () => { nextLevelMessage.hidden = false; });
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
       document.getElementById('turnRight').addEventListener('click', () => rotate(1));
 
