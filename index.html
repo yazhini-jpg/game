@@ -146,6 +146,7 @@
     .end-copy { width: min(460px, 100%); margin-right: auto; margin-left: clamp(16px, 8vw, 100px); animation: arrive .35s ease both; }
     .end-copy h2 { margin: 0; color: #f4edda; font-family: Georgia, "Times New Roman", serif; font-size: clamp(32px, 5vw, 54px); font-weight: 500; line-height: 1; }
     .end-message { max-width: 390px; margin: 14px 0 22px; color: #d1d9c7; font-size: 14px; line-height: 1.5; }
+    .next-message { max-width: 390px; margin: -10px 0 18px; color: #f0c879; font-size: 12px; line-height: 1.4; }
     .end-actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .end-button { min-height: 44px; padding: 0 16px; border: 1px solid #f0b76d; background: #dc9956; color: #23392f; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
@@ -254,6 +255,7 @@
           <p class="eyebrow" id="endEyebrow">LEVEL 01</p>
           <h2 id="endTitle">Level Complete</h2>
           <p class="end-message" id="endMessage">The beam found the safe corridor.</p>
+          <p class="next-message" id="nextLevelMessage" role="status" hidden></p>
           <div class="end-actions">
             <button class="end-button" id="restartButton" type="button">Restart Level</button>
             <button class="end-button secondary" id="nextLevelButton" type="button" hidden>Next Level</button>
@@ -296,6 +298,7 @@
       const endEyebrow = document.getElementById('endEyebrow');
       const endTitle = document.getElementById('endTitle');
       const endMessage = document.getElementById('endMessage');
+      const nextLevelMessage = document.getElementById('nextLevelMessage');
       const statusLabel = document.getElementById('statusLabel');
       const objectiveLabel = document.getElementById('objectiveLabel');
       const orientationLabel = document.getElementById('orientationLabel');
@@ -1021,7 +1024,8 @@
       function showEndScreen(result) {
         endScreen.dataset.result = result;
         endScreen.hidden = false;
-        nextLevelButton.hidden = result !== 'complete' || state.level !== 1;
+        nextLevelButton.hidden = result !== 'complete';
+        nextLevelMessage.hidden = true;
         if (result === 'complete') {
           endEyebrow.textContent = `LEVEL 0${state.level} COMPLETE`;
           endTitle.textContent = state.level === 2 ? 'Both Lanes Cleared' : 'Safe Passage';
@@ -1116,7 +1120,14 @@
 
       startButton.addEventListener('click', () => startLevel(1));
       restartButton.addEventListener('click', () => startLevel(state.level));
-      nextLevelButton.addEventListener('click', showLevelTwoIntro);
+      nextLevelButton.addEventListener('click', () => {
+        if (state.level === 1) {
+          showLevelTwoIntro();
+          return;
+        }
+        nextLevelMessage.textContent = 'Level 3 is not available yet.';
+        nextLevelMessage.hidden = false;
+      });
       beginLevelTwoButton.addEventListener('click', () => startLevel(2));
       replayLevelOneButton.addEventListener('click', () => startLevel(1));
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
