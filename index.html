@@ -102,6 +102,10 @@
     .target-indicator[data-state="active"] { border-color: #f0b76d; color: #f0d39a; }
     .target-indicator[data-state="complete"] { border-color: #a7ed91; color: #c8efb5; }
     .target-indicator[data-state="failed"] { border-color: #ff675f; color: #ffaaa0; }
+    .prism-orientation-list { display: flex; flex: 1 1 100%; gap: 7px; }
+    .prism-orientation-list[hidden] { display: none; }
+    .prism-angle { flex: 1; padding: 5px 7px; border-left: 2px solid rgba(232, 223, 195, .35); background: rgba(232, 223, 195, .07); color: #c9d6c3; font-size: 9px; white-space: nowrap; }
+    .prism-angle[data-selected="true"] { border-color: #f0b76d; color: #f0d39a; }
     .temperature-indicator { display: flex; flex: 1 1 100%; align-items: center; gap: 7px; padding: 4px 7px; border-left: 2px solid #f0b76d; background: rgba(232, 223, 195, .07); color: #ffd18c; font-size: 9px; }
     .temperature-indicator[data-phase="contraction"] { border-left-color: #9ccbd6; color: #c5eaf0; }
     .temperature-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: currentColor; }
@@ -237,6 +241,11 @@
             <span class="target-mark" aria-hidden="true">2</span><span class="target-name">LOWER LANE</span><strong class="target-state" id="targetLowerState">WAIT</strong>
           </div>
         </div>
+        <div class="prism-orientation-list" id="prismOrientationList" role="group" aria-label="Level 3 prism orientations" hidden>
+          <span class="prism-angle" id="prismAngleA" data-selected="false">A · 45°</span>
+          <span class="prism-angle" id="prismAngleB" data-selected="false">B · 45°</span>
+          <span class="prism-angle" id="prismAngleC" data-selected="false">C · 45°</span>
+        </div>
         <div class="progress-row">
           <span id="progressLabel">0% · ROUTE</span>
           <div class="progress-track" id="progressTrack" role="progressbar" aria-label="Level 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill" id="progressFill"></span></div>
@@ -325,6 +334,8 @@
       const targetLower = document.getElementById('targetLower');
       const targetUpperState = document.getElementById('targetUpperState');
       const targetLowerState = document.getElementById('targetLowerState');
+      const prismOrientationList = document.getElementById('prismOrientationList');
+      const prismAngleLabels = ['prismAngleA', 'prismAngleB', 'prismAngleC'].map(id => document.getElementById(id));
       const temperatureIndicator = document.getElementById('temperatureIndicator');
       const temperatureLabel = document.getElementById('temperatureLabel');
       const temperatureCountdown = document.getElementById('temperatureCountdown');
@@ -334,6 +345,7 @@
       const world = { width: 1200, height: 720 };
       const rig = { x: 600, y: 414, length: 76 };
       const incomingSource = { x: 276, y: 90 };
+      const levelThreeSource = { x: 100, y: 300 };
       const lens = { x: 785, y: 229, radius: 25 };
       const levelOneSentries = [
         { x: 715, y: 379, radius: 14, fromX: 635, toX: 715, direction: -1, speed: 8, kind: 'sentry', name: 'patrolling sentry' }
@@ -358,21 +370,21 @@
         { id: 'lower', name: 'lower lane', target: { x: 760, y: 574, radius: 22 } }
       ];
       const levelThreeStations = [
-        { id: 'A', x: 390, y: 318, label: 'POINT A' },
-        { id: 'B', x: 820, y: 318, label: 'POINT B' },
-        { id: 'C', x: 760, y: 510, label: 'POINT C' }
+        { id: 'A', x: 300, y: 500, radius: 17, label: 'PRISM A' },
+        { id: 'B', x: 500, y: 300, radius: 17, label: 'PRISM B' },
+        { id: 'C', x: 700, y: 500, radius: 17, label: 'PRISM C' }
       ];
       const levelThreeCorridors = [
-        { id: 'northwest', name: 'northwest passage', target: { x: 450, y: 264, radius: 19 } },
-        { id: 'northeast', name: 'northeast passage', target: { x: 785, y: 229, radius: 21 } },
-        { id: 'southeast', name: 'southeast passage', target: { x: 720, y: 534, radius: 19 } }
+        { id: 'northeast', name: 'northeast passage', target: { x: 900, y: 300, radius: 21 } },
+        { id: 'southeast', name: 'southeast passage', target: { x: 900, y: 700, radius: 21 } },
+        { id: 'southwest', name: 'southwest passage', target: { x: 500, y: 700, radius: 21 } }
       ];
       const levelThreeObstacles = [
-        { x: 365, y: 430, radius: 24, kind: 'block', name: 'thermal timber stack' },
+        { x: 365, y: 490, radius: 24, kind: 'block', name: 'thermal timber stack' },
         { x: 930, y: 402, radius: 24, kind: 'block', name: 'braced frame' },
         { x: 505, y: 610, radius: 24, kind: 'block', name: 'drying stock' }
       ];
-      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, dust: [] };
+      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, dust: [] };
       let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
@@ -542,7 +554,7 @@
       function drawLevelThreeInteractionPoints(route, time) {
         for (let index = 0; index < levelThreeStations.length; index++) {
           const station = levelThreeStations[index];
-          const selected = index === state.activeStationIndex;
+          const selected = index === state.selectedPrismIndex;
           const complete = state.completedCorridors[index];
           const color = complete ? '#a7ed91' : selected ? '#f0c879' : '#9ccbd6';
           ctx.save();
@@ -553,9 +565,12 @@
           ctx.rotate(Math.PI / 4);
           ctx.fillStyle = '#467568'; ctx.strokeStyle = '#e5d09c'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(11, 0); ctx.lineTo(0, 13); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.rotate(-Math.PI / 4 + state.prismOrientations[index] * Math.PI / 4);
+          ctx.strokeStyle = '#fff0bd'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
           ctx.restore();
           ctx.fillStyle = color; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(`${station.label} · ${complete ? 'CLEAR' : selected ? 'SELECTED' : 'CLICK'}`, station.x, station.y + 39);
+          ctx.fillText(`${station.label} · ${state.prismOrientations[index] * 45}° · ${complete ? 'CLEAR' : selected ? 'ACTIVE' : 'CLICK'}`, station.x, station.y + 39);
         }
 
         for (let index = 0; index < levelThreeCorridors.length; index++) {
@@ -716,6 +731,7 @@
       }
 
       function getBeamRoute() {
+        if (state.level === 3) return getLevelThreeBeamRoute();
         const corridor = getCurrentCorridor();
         const target = corridor.target;
         const thermal = getThermalCorridor(corridor);
@@ -761,6 +777,97 @@
           blocker,
           baseAligned,
           inCorridor,
+          safe
+        };
+      }
+
+      function rayCircleDistance(origin, direction, circle) {
+        const x = circle.x - origin.x;
+        const y = circle.y - origin.y;
+        const along = x * direction.x + y * direction.y;
+        if (along <= 1) return null;
+        const perpendicular = Math.hypot(x - direction.x * along, y - direction.y * along);
+        const radius = circle.radius + 3;
+        if (perpendicular > radius) return null;
+        return Math.max(1, along - Math.sqrt(radius * radius - perpendicular * perpendicular));
+      }
+
+      function getLevelThreeBeamRoute() {
+        const corridor = levelThreeCorridors[state.activeStationIndex];
+        const originSource = { ...levelThreeSource };
+        let origin = originSource;
+        let direction = normalize(levelThreeStations[0].x - origin.x, levelThreeStations[0].y - origin.y);
+        const incident = { ...direction };
+        const segments = [];
+        const visitedPrisms = [];
+        let blocker = null;
+        let reachedTarget = false;
+
+        for (let step = 0; step <= levelThreeStations.length; step++) {
+          const end = rayToBounds(origin, direction);
+          const maxDistance = Math.hypot(end.x - origin.x, end.y - origin.y);
+          const prismHits = levelThreeStations.map((station, index) => {
+            if (visitedPrisms.includes(index)) return null;
+            const distance = rayCircleDistance(origin, direction, station);
+            return distance === null ? null : { kind: 'prism', target: station, index, distance };
+          }).filter(Boolean);
+          const obstacleHits = levelThreeObstacles.map(obstacle => {
+            const distance = rayCircleDistance(origin, direction, obstacle);
+            return distance === null ? null : { kind: 'obstacle', target: obstacle, distance };
+          }).filter(Boolean);
+          const targetDistance = rayCircleDistance(origin, direction, corridor.target);
+          const hits = [
+            ...prismHits,
+            ...obstacleHits,
+            ...(targetDistance === null ? [] : [{ kind: 'target', target: corridor.target, distance: targetDistance }])
+          ].filter(hit => hit.distance <= maxDistance).sort((first, second) => first.distance - second.distance);
+          const hit = hits[0];
+
+          if (!hit) {
+            segments.push({ start: origin, end });
+            break;
+          }
+
+          if (hit.kind === 'obstacle') {
+            const impact = { x: origin.x + direction.x * hit.distance, y: origin.y + direction.y * hit.distance };
+            segments.push({ start: origin, end: impact });
+            blocker = { target: hit.target, distance: hit.distance };
+            break;
+          }
+
+          if (hit.kind === 'target') {
+            const impact = { x: origin.x + direction.x * hit.distance, y: origin.y + direction.y * hit.distance };
+            segments.push({ start: origin, end: impact });
+            reachedTarget = true;
+            break;
+          }
+
+          const prism = hit.target;
+          segments.push({ start: origin, end: { x: prism.x, y: prism.y } });
+          visitedPrisms.push(hit.index);
+          const angle = state.prismOrientations[hit.index] * Math.PI / 4;
+          const normal = { x: Math.cos(angle), y: Math.sin(angle) };
+          const projection = direction.x * normal.x + direction.y * normal.y;
+          direction = normalize(2 * projection * normal.x - direction.x, 2 * projection * normal.y - direction.y);
+          origin = { x: prism.x, y: prism.y };
+        }
+
+        const alreadyCleared = state.completedCorridors[state.activeStationIndex];
+        const safe = reachedTarget && visitedPrisms.length === levelThreeStations.length && !blocker && !alreadyCleared;
+        const endpoint = segments.length ? segments[segments.length - 1].end : origin;
+        return {
+          corridor,
+          target: corridor.target,
+          thermal: { available: true, tolerance: corridor.target.radius + 16 },
+          incident,
+          reflected: direction,
+          segments,
+          visitedPrisms,
+          endpoint,
+          blocker,
+          alreadyCleared,
+          baseAligned: reachedTarget,
+          inCorridor: reachedTarget,
           safe
         };
       }
@@ -857,6 +964,12 @@
         ctx.fillStyle = '#c08c50'; roundedRect(538, 504, 124, 17, 3, '#c08c50');
 
         ctx.save(); ctx.translate(600, 397);
+
+        if (state.level === 3) {
+          ctx.restore();
+          drawLevelThreeBeam(route);
+          return;
+        }
         if (state.level === 2) ctx.scale(state.temperaturePhase === 'expansion' ? 1.025 : .985, state.temperaturePhase === 'expansion' ? 1.025 : .985);
         ctx.fillStyle = '#593c29'; ctx.beginPath(); ctx.ellipse(0, 1, 143, 71, 0, 0, Math.PI * 2); ctx.fill();
         const board = ctx.createLinearGradient(-115, -45, 114, 55);
@@ -939,6 +1052,46 @@
         if (state.solved) {
           ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px Trebuchet MS, sans-serif'; ctx.fillStyle = '#fff0bd';
           ctx.fillText('SAFE ROUTE CONFIRMED', lensThermalTarget.x, lensThermalTarget.y - 47); ctx.restore();
+        }
+      }
+
+      function drawLevelThreeBeam(route) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let index = 0; index < levelThreeCorridors.length; index++) {
+          const corridor = levelThreeCorridors[index];
+          ctx.strokeStyle = index === state.activeStationIndex ? 'rgba(227, 207, 165, .35)' : 'rgba(227, 207, 165, .16)';
+          ctx.lineWidth = index === state.activeStationIndex ? 3 : 2;
+          ctx.setLineDash([8, 10]);
+          ctx.beginPath();
+          ctx.moveTo(levelThreeSource.x, levelThreeSource.y);
+          for (const station of levelThreeStations) ctx.lineTo(station.x, station.y);
+          ctx.lineTo(corridor.target.x, corridor.target.y);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        const beamColor = route.blocker ? '#ff675f' : route.safe ? '#a7ed91' : '#f0c879';
+        ctx.strokeStyle = beamColor;
+        ctx.shadowColor = beamColor;
+        ctx.shadowBlur = route.safe || route.blocker ? 20 : 12;
+        ctx.lineWidth = route.safe ? 7 : 5;
+        for (const segment of route.segments) {
+          ctx.beginPath(); ctx.moveTo(segment.start.x, segment.start.y); ctx.lineTo(segment.end.x, segment.end.y); ctx.stroke();
+          const direction = normalize(segment.end.x - segment.start.x, segment.end.y - segment.start.y);
+          const distance = Math.hypot(segment.end.x - segment.start.x, segment.end.y - segment.start.y);
+          if (distance > 30) drawArrow(segment.start.x + direction.x * distance * .62, segment.start.y + direction.y * distance * .62, direction, beamColor);
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.shadowColor = '#fff1a8'; ctx.shadowBlur = 18; ctx.fillStyle = '#fff0ad';
+        ctx.beginPath(); ctx.arc(levelThreeSource.x, levelThreeSource.y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 242, 185, .9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(levelThreeSource.x, levelThreeSource.y, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        if (route.blocker) {
+          ctx.save(); ctx.strokeStyle = '#ffe1cc'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(route.endpoint.x, route.endpoint.y, 8, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
         }
       }
 
@@ -1026,7 +1179,14 @@
 
       function updateObjective(route = state.currentRoute || getBeamRoute()) {
         levelLabel.textContent = `LEVEL 0${state.level}`;
-        orientationLabel.textContent = `PRISM ${state.orientation * 45}°`;
+        orientationLabel.textContent = state.level === 3 ? `PRISM ${String.fromCharCode(65 + state.selectedPrismIndex)} · ${state.prismOrientations[state.selectedPrismIndex] * 45}°` : `PRISM ${state.orientation * 45}°`;
+        prismOrientationList.hidden = state.level !== 3;
+        if (state.level === 3) {
+          for (let index = 0; index < prismAngleLabels.length; index++) {
+            prismAngleLabels[index].textContent = `${String.fromCharCode(65 + index)} · ${state.prismOrientations[index] * 45}°`;
+            prismAngleLabels[index].dataset.selected = String(index === state.selectedPrismIndex);
+          }
+        }
         updateTemperatureIndicator();
         const completedRoutes = state.completedCorridors.filter(Boolean).length;
         const progress = state.screen === 'complete' ? 100 : state.level === 3 ? completedRoutes * 100 / 3 + (route.safe ? 8 : 0) : state.level === 2 ? state.corridorIndex * 50 + (route.safe ? 25 : 0) : route.safe ? 80 : 0;
@@ -1040,7 +1200,8 @@
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
         else if (state.level === 3 && route.alreadyCleared) objectiveLabel.textContent = 'Passage cleared · select another prism point';
         else if (state.level === 3 && route.safe) objectiveLabel.textContent = `${route.corridor.name} aligned · press Space to confirm`;
-        else if (state.level === 3) objectiveLabel.textContent = `Select point ${levelThreeStations[state.activeStationIndex].id} and align the ${route.corridor.name}`;
+        else if (state.level === 3 && route.blocker) objectiveLabel.textContent = `${route.blocker.target.name} blocks the ${route.corridor.name}`;
+        else if (state.level === 3) objectiveLabel.textContent = `Select a prism stalk and align the ${route.corridor.name}`;
         else if (route.safe) objectiveLabel.textContent = state.level === 2 ? `${route.corridor.name} clear · press Space to confirm` : 'Safe corridor found · press Space to confirm';
         else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = `Sentry blocks ${route.blocker.target.lane || 'this route'} · wait for an opening`;
         else if (route.blocker) objectiveLabel.textContent = `Route blocked by ${route.blocker.target.name}`;
@@ -1118,6 +1279,14 @@
 
       function rotate(direction) {
         if (state.screen !== 'playing' || state.solved) return;
+        if (state.level === 3) {
+          state.prismOrientations[state.selectedPrismIndex] = (state.prismOrientations[state.selectedPrismIndex] + direction + 8) % 8;
+          state.orientation = state.prismOrientations[state.selectedPrismIndex];
+          state.angle = state.orientation * Math.PI / 4;
+          state.currentRoute = getBeamRoute();
+          updateObjective(state.currentRoute);
+          return;
+        }
         state.orientation = (state.orientation + direction + 8) % 8;
         state.angle = state.orientation * Math.PI / 4;
         state.feedback = '';
@@ -1233,6 +1402,8 @@
         state.corridorIndex = 0;
         state.activeStationIndex = 0;
         state.completedCorridors = [false, false, false];
+        state.selectedPrismIndex = 0;
+        state.prismOrientations = [1, 1, 1];
         state.orientation = 2;
         state.angle = state.orientation * Math.PI / 4;
         state.solved = false;
@@ -1256,6 +1427,8 @@
         state.corridorIndex = 0;
         state.activeStationIndex = 0;
         state.completedCorridors = [false, false, false];
+        state.selectedPrismIndex = 0;
+        if (level === 3) state.prismOrientations = [1, 1, 1];
         shell.classList.add('is-playing');
         titleScreen.hidden = true;
         endScreen.hidden = true;
@@ -1326,7 +1499,9 @@
         if (state.level === 3) {
           const stationIndex = levelThreeStations.findIndex(station => Math.hypot(x - station.x, y - station.y) <= 32);
           if (stationIndex >= 0) {
-            state.activeStationIndex = stationIndex;
+            state.selectedPrismIndex = stationIndex;
+            state.orientation = state.prismOrientations[stationIndex];
+            state.angle = state.orientation * Math.PI / 4;
             state.currentRoute = getBeamRoute();
             updateObjective(state.currentRoute);
             return;
