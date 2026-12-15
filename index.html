@@ -119,6 +119,10 @@
     .string-tension-meter[data-level="critical"] .string-tension-fill { background: #ff675f; }
     .string-tension-warning { flex-basis: 100%; color: #ffb1a2; font-size: 9px; font-weight: 800; }
     .string-tension-warning[hidden] { display: none; }
+    .sentry-window-indicator { display: flex; flex: 1 1 100%; align-items: center; gap: 8px; padding: 4px 7px; border-left: 2px solid #9ccbd6; background: rgba(232, 223, 195, .07); color: #c5eaf0; font-size: 9px; }
+    .sentry-window-indicator[hidden] { display: none; }
+    .sentry-window-indicator[data-open="true"] { border-color: #a7ed91; color: #c8efb5; }
+    .sentry-window-time { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .level-four-intro-screen { background: rgba(10, 15, 20, .88); }
     .temperature-indicator { display: flex; flex: 1 1 100%; align-items: center; gap: 7px; padding: 4px 7px; border-left: 2px solid #f0b76d; background: rgba(232, 223, 195, .07); color: #ffd18c; font-size: 9px; }
     .temperature-indicator[data-phase="contraction"] { border-left-color: #9ccbd6; color: #c5eaf0; }
@@ -280,6 +284,10 @@
           <span id="stringTensionValue">0%</span>
         </div>
         <span class="string-tension-warning" id="stringTensionWarning" role="status" hidden></span>
+        <div class="sentry-window-indicator" id="sentryWindowIndicator" data-open="false" role="status" aria-live="polite" hidden>
+          <strong id="sentryWindowLabel">RACK + VAULT ROUTES</strong>
+          <span class="sentry-window-time" id="sentryWindowTime">NEXT WINDOW · 9S</span>
+        </div>
         <div class="progress-row">
           <span id="progressLabel">0% · ROUTE</span>
           <div class="progress-track" id="progressTrack" role="progressbar" aria-label="Level 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill" id="progressFill"></span></div>
@@ -394,6 +402,9 @@
       const stringTensionFill = document.getElementById('stringTensionFill');
       const stringTensionValue = document.getElementById('stringTensionValue');
       const stringTensionWarning = document.getElementById('stringTensionWarning');
+      const sentryWindowIndicator = document.getElementById('sentryWindowIndicator');
+      const sentryWindowLabel = document.getElementById('sentryWindowLabel');
+      const sentryWindowTime = document.getElementById('sentryWindowTime');
       const temperatureIndicator = document.getElementById('temperatureIndicator');
       const temperatureLabel = document.getElementById('temperatureLabel');
       const temperatureCountdown = document.getElementById('temperatureCountdown');
@@ -484,12 +495,12 @@
         { x: 1050, y: 390, radius: 22, kind: 'block', name: 'tuning vault frame' }
       ];
       const levelFourSentries = [
-        { x: 350, y: 145, radius: 14, kind: 'sentry', name: 'hammer sentry', pattern: 'horizontal', min: 260, max: 460, direction: 1, speed: 18 },
+        { x: 260, y: 145, radius: 14, kind: 'sentry', name: 'hammer sentry', pattern: 'horizontal', min: 260, max: 460, direction: 1, speed: 18, syncGroup: 'rack-vault' },
         { x: 1030, y: 270, radius: 14, kind: 'sentry', name: 'loom sentry', pattern: 'vertical', min: 230, max: 370, direction: 1, speed: 16 },
         { x: 210, y: 560, radius: 14, kind: 'sentry', name: 'soundwell sentry', pattern: 'diagonal', progress: 0, direction: 1, speed: .14 },
-        { x: 780, y: 580, radius: 14, kind: 'sentry', name: 'vault sentry', pattern: 'horizontal', min: 730, max: 970, direction: -1, speed: 20 }
+        { x: 970, y: 580, radius: 14, kind: 'sentry', name: 'vault sentry', pattern: 'horizontal', min: 730, max: 970, direction: -1, speed: 20, syncGroup: 'rack-vault' }
       ];
-      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], levelFourSelectedPrismIndex: 0, levelFourPrismOrientations: [1, 1, 3, 1], levelFourStringTensions: [true, true, true, true], levelFourTension: 0, levelFourQuietTime: 0, levelFourBlockedAttempts: 0, levelFourCriticalBlockIndex: -1, levelFourCriticalBlockTime: 0, levelFourCriticalBlockSpent: false, levelFourRequiredAngles: [1, 1, 3, 1], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, temperatureScheduleIndex: 0, dust: [] };
+      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], levelFourSelectedPrismIndex: 0, levelFourPrismOrientations: [1, 1, 3, 1], levelFourStringTensions: [true, true, true, true], levelFourTension: 0, levelFourQuietTime: 0, levelFourBlockedAttempts: 0, levelFourCriticalBlockIndex: -1, levelFourCriticalBlockTime: 0, levelFourCriticalBlockSpent: false, levelFourRequiredAngles: [1, 1, 3, 1], levelFourSentryCycleElapsed: 0, levelFourSafeWindowOpen: true, levelFourSafeWindowTime: 3, completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, temperatureScheduleIndex: 0, dust: [] };
       let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
@@ -1108,7 +1119,8 @@
             const distance = rayCircleDistance(origin, direction, station);
             return distance === null ? null : { kind: 'prism', target: station, index, distance };
           }).filter(Boolean);
-          const objectHits = [...levelFourObstacles, ...levelFourSentries].map(target => {
+          const activeSentries = levelFourSentries.filter(sentry => !state.levelFourSafeWindowOpen || !sentry.syncGroup);
+          const objectHits = [...levelFourObstacles, ...activeSentries].map(target => {
             const distance = rayCircleDistance(origin, direction, target);
             return distance === null ? null : { kind: target.kind, target, distance };
           }).filter(Boolean);
@@ -1475,6 +1487,14 @@
           const labelX = sentry.fromX === undefined ? sentry.x : (sentry.fromX + sentry.toX) / 2;
           const labelY = sentry.pattern === 'vertical' ? sentry.y - 22 : sentry.y - 22;
           ctx.fillText(label, labelX, labelY);
+          if (state.level === 4) {
+            const direction = sentry.pattern === 'vertical'
+              ? { x: 0, y: sentry.direction }
+              : sentry.pattern === 'diagonal'
+                ? { x: sentry.direction, y: sentry.direction }
+                : { x: sentry.direction, y: 0 };
+            drawArrow(sentry.x - direction.x * 22, sentry.y - direction.y * 22, direction, '#fff0bd');
+          }
           ctx.restore();
         }
       }
@@ -1620,6 +1640,14 @@
             const bank = levelFourStringBanks[state.levelFourCriticalBlockIndex];
             stringTensionWarning.textContent = bank ? `CRITICAL · BANK ${bank.id} PINCHED FOR ${Math.ceil(state.levelFourCriticalBlockTime)}S` : 'CRITICAL TENSION · STRING CROSSING TEMPORARILY CLOSED';
           } else stringTensionWarning.textContent = 'HIGH TENSION · CRITICAL AT 70%';
+        }
+        sentryWindowIndicator.hidden = state.level !== 4;
+        if (state.level === 4) {
+          sentryWindowIndicator.dataset.open = String(state.levelFourSafeWindowOpen);
+          sentryWindowLabel.textContent = state.levelFourSafeWindowOpen ? 'RACK + VAULT ROUTES CLEAR' : 'SYNCHRONIZED PATROLS MOVING';
+          sentryWindowTime.textContent = state.levelFourSafeWindowOpen
+            ? `WINDOW · ${Math.ceil(state.levelFourSafeWindowTime)}S`
+            : `NEXT WINDOW · ${Math.ceil(state.levelFourSafeWindowTime)}S`;
         }
         updateTemperatureIndicator();
         const completedRoutes = state.completedCorridors.filter(Boolean).length;
@@ -1786,6 +1814,7 @@
 
       function updateLevelFourHazards(delta) {
         for (const sentry of levelFourSentries) {
+          if (sentry.syncGroup) continue;
           if (sentry.pattern === 'vertical') {
             sentry.y += sentry.direction * sentry.speed * delta;
             if (sentry.y >= sentry.max || sentry.y <= sentry.min) {
@@ -1808,11 +1837,29 @@
             }
           }
         }
+        const cycleDuration = 12;
+        const safeWindowDuration = 3;
+        state.levelFourSentryCycleElapsed = (state.levelFourSentryCycleElapsed + delta) % cycleDuration;
+        state.levelFourSafeWindowOpen = state.levelFourSentryCycleElapsed < safeWindowDuration;
+        state.levelFourSafeWindowTime = state.levelFourSafeWindowOpen
+          ? safeWindowDuration - state.levelFourSentryCycleElapsed
+          : cycleDuration - state.levelFourSentryCycleElapsed;
+        const movementProgress = Math.max(0, (state.levelFourSentryCycleElapsed - safeWindowDuration) / (cycleDuration - safeWindowDuration));
+        const synchronizedTravel = movementProgress < .5 ? movementProgress * 2 : (1 - movementProgress) * 2;
+        const [rackSentry, , , vaultSentry] = levelFourSentries;
+        const synchronizedDirection = movementProgress < .5 ? 1 : -1;
+        rackSentry.direction = synchronizedDirection;
+        vaultSentry.direction = -synchronizedDirection;
+        rackSentry.x = rackSentry.min + (rackSentry.max - rackSentry.min) * synchronizedTravel;
+        vaultSentry.x = vaultSentry.max - (vaultSentry.max - vaultSentry.min) * synchronizedTravel;
       }
 
       function resetLevelFourHazards() {
         const [rack, loom, soundwell, vault] = levelFourSentries;
-        rack.x = 350; rack.direction = 1;
+        state.levelFourSentryCycleElapsed = 0;
+        state.levelFourSafeWindowOpen = true;
+        state.levelFourSafeWindowTime = 3;
+        rack.x = rack.min; rack.direction = 1;
         loom.y = loom.min; loom.direction = 1;
         soundwell.progress = 0; soundwell.x = 210; soundwell.y = 555; soundwell.direction = 1;
         vault.x = vault.max; vault.direction = -1;
