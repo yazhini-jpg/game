@@ -375,16 +375,31 @@
         { id: 'C', x: 700, y: 500, radius: 17, label: 'PRISM C' }
       ];
       const levelThreeCorridors = [
-        { id: 'northeast', name: 'northeast passage', target: { x: 900, y: 300, radius: 21 } },
-        { id: 'southeast', name: 'southeast passage', target: { x: 900, y: 700, radius: 21 } },
-        { id: 'southwest', name: 'southwest passage', target: { x: 500, y: 700, radius: 21 } }
+        { id: 'northeast', name: 'northeast passage', target: { x: 900, y: 300, radius: 21 }, availablePhase: 'expansion' },
+        { id: 'southeast', name: 'southeast passage', target: { x: 900, y: 700, radius: 21 }, availablePhase: 'contraction' },
+        { id: 'southwest', name: 'southwest passage', target: { x: 500, y: 700, radius: 21 }, availablePhase: 'expansion' }
       ];
       const levelThreeObstacles = [
         { x: 365, y: 490, radius: 24, kind: 'block', name: 'thermal timber stack' },
         { x: 930, y: 402, radius: 24, kind: 'block', name: 'braced frame' },
         { x: 505, y: 610, radius: 24, kind: 'block', name: 'drying stock' }
       ];
-      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, dust: [] };
+      const levelThreeSentries = [
+        { x: 840, y: 310, radius: 14, kind: 'sentry', name: 'vertical sentry', pattern: 'vertical', min: 310, max: 430, direction: 1, speed: 24 },
+        { x: 740, y: 600, radius: 14, kind: 'sentry', name: 'horizontal sentry', pattern: 'horizontal', min: 740, max: 860, direction: 1, speed: 30 },
+        { x: 560, y: 560, radius: 14, kind: 'sentry', name: 'diagonal sentry', pattern: 'diagonal', progress: 0, direction: 1, speed: .2 }
+      ];
+      const levelThreeMovingComponents = [
+        { x: 800, y: 400, radius: 17, kind: 'component', name: 'sliding soundboard carriage', pattern: 'vertical', min: 360, max: 440, direction: 1, speed: 24 },
+        { x: 840, y: 330, radius: 18, kind: 'component', name: 'thermal wood barrier', pattern: 'thermal' }
+      ];
+      const levelThreeTemperatureSchedule = [
+        { phase: 'expansion', duration: 8 },
+        { phase: 'contraction', duration: 6 },
+        { phase: 'expansion', duration: 10 },
+        { phase: 'contraction', duration: 7 }
+      ];
+      const state = { screen: 'title', level: 1, corridorIndex: 0, activeStationIndex: 0, selectedPrismIndex: 0, prismOrientations: [1, 1, 1], completedCorridors: [false, false, false], orientation: 1, angle: Math.PI / 4, solved: false, selected: false, feedback: '', lastTime: 0, routeSafe: false, wasRouteSafe: false, currentRoute: null, notificationUntil: 0, temperaturePhase: 'expansion', temperatureElapsed: 0, temperaturePhaseDuration: 10, temperatureScheduleIndex: 0, dust: [] };
       let audioContext = null;
 
       for (let index = 0; index < 38; index++) {
@@ -811,9 +826,9 @@
             const distance = rayCircleDistance(origin, direction, station);
             return distance === null ? null : { kind: 'prism', target: station, index, distance };
           }).filter(Boolean);
-          const obstacleHits = levelThreeObstacles.map(obstacle => {
+          const obstacleHits = getLevelThreeCollisionTargets().map(obstacle => {
             const distance = rayCircleDistance(origin, direction, obstacle);
-            return distance === null ? null : { kind: 'obstacle', target: obstacle, distance };
+            return distance === null ? null : { kind: obstacle.kind, target: obstacle, distance };
           }).filter(Boolean);
           const targetDistance = rayCircleDistance(origin, direction, corridor.target);
           const hits = [
@@ -828,7 +843,7 @@
             break;
           }
 
-          if (hit.kind === 'obstacle') {
+          if (hit.kind !== 'prism' && hit.kind !== 'target') {
             const impact = { x: origin.x + direction.x * hit.distance, y: origin.y + direction.y * hit.distance };
             segments.push({ start: origin, end: impact });
             blocker = { target: hit.target, distance: hit.distance };
@@ -853,12 +868,13 @@
         }
 
         const alreadyCleared = state.completedCorridors[state.activeStationIndex];
-        const safe = reachedTarget && visitedPrisms.length === levelThreeStations.length && !blocker && !alreadyCleared;
+        const thermalAvailable = corridor.availablePhase === state.temperaturePhase;
+        const safe = reachedTarget && visitedPrisms.length === levelThreeStations.length && !blocker && !alreadyCleared && thermalAvailable;
         const endpoint = segments.length ? segments[segments.length - 1].end : origin;
         return {
           corridor,
           target: corridor.target,
-          thermal: { available: true, tolerance: corridor.target.radius + 16 },
+          thermal: { available: thermalAvailable, phase: corridor.availablePhase, tolerance: corridor.target.radius + 16 },
           incident,
           reflected: direction,
           segments,
@@ -870,6 +886,10 @@
           inCorridor: reachedTarget,
           safe
         };
+      }
+
+      function getLevelThreeCollisionTargets() {
+        return [...levelThreeObstacles, ...levelThreeMovingComponents, ...levelThreeSentries];
       }
 
       function getCurrentCorridor() {
@@ -895,12 +915,12 @@
       }
 
       function getActiveSentries() {
-        if (state.level === 3) return [];
+        if (state.level === 3) return levelThreeSentries;
         return state.level === 2 ? levelTwoSentries : levelOneSentries;
       }
 
       function getActiveObstacles() {
-        if (state.level === 3) return levelThreeObstacles;
+        if (state.level === 3) return [...levelThreeObstacles, ...levelThreeMovingComponents];
         return state.level === 2 ? levelTwoObstacles : obstacles;
       }
 
@@ -1100,9 +1120,24 @@
           const sentryBlocked = route.blocker && route.blocker.target === sentry;
           ctx.save();
           ctx.strokeStyle = 'rgba(41, 46, 34, .58)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-          ctx.beginPath(); ctx.moveTo(sentry.fromX, sentry.y + 18); ctx.lineTo(sentry.toX, sentry.y + 18); ctx.stroke();
+          if (sentry.pattern === 'vertical') {
+            ctx.beginPath(); ctx.moveTo(sentry.x, sentry.min); ctx.lineTo(sentry.x, sentry.max); ctx.stroke();
+          } else if (sentry.pattern === 'diagonal') {
+            ctx.beginPath(); ctx.moveTo(560, 560); ctx.lineTo(640, 640); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.moveTo(sentry.fromX === undefined ? sentry.min : sentry.fromX, sentry.y); ctx.lineTo(sentry.toX === undefined ? sentry.max : sentry.toX, sentry.y); ctx.stroke();
+          }
           ctx.setLineDash([]);
-          ctx.fillStyle = '#4d3827'; ctx.fillRect(sentry.fromX - 3, sentry.y + 14, 6, 7); ctx.fillRect(sentry.toX - 3, sentry.y + 14, 6, 7);
+          ctx.fillStyle = '#4d3827';
+          if (sentry.pattern === 'vertical') {
+            ctx.fillRect(sentry.x - 3, sentry.min - 3, 6, 7); ctx.fillRect(sentry.x - 3, sentry.max - 3, 6, 7);
+          } else if (sentry.pattern === 'diagonal') {
+            ctx.fillRect(557, 557, 7, 7); ctx.fillRect(637, 637, 7, 7);
+          } else {
+            const minX = sentry.fromX === undefined ? sentry.min : sentry.fromX;
+            const maxX = sentry.toX === undefined ? sentry.max : sentry.toX;
+            ctx.fillRect(minX - 3, sentry.y - 3, 6, 7); ctx.fillRect(maxX - 3, sentry.y - 3, 6, 7);
+          }
           ctx.shadowColor = sentryBlocked ? 'rgba(255, 73, 62, .85)' : 'rgba(122, 209, 137, .55)';
           ctx.shadowBlur = sentryBlocked ? 18 : 8;
           roundedRect(sentry.x - 13, sentry.y - 11, 26, 22, 5, sentryBlocked ? '#a33e36' : '#426b5b', '#e0c58f');
@@ -1113,14 +1148,44 @@
           ctx.strokeStyle = '#4d3827'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(sentry.x - 7, sentry.y + 10); ctx.lineTo(sentry.x - 8, sentry.y + 17); ctx.moveTo(sentry.x + 7, sentry.y + 10); ctx.lineTo(sentry.x + 8, sentry.y + 17); ctx.stroke();
           ctx.fillStyle = '#f0dfb8'; ctx.font = 'bold 10px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(sentry.lane ? `${sentry.lane.toUpperCase()} PATROL` : 'PATROL', (sentry.fromX + sentry.toX) / 2, sentry.y - 22);
+          const label = sentry.lane ? `${sentry.lane.toUpperCase()} PATROL` : sentry.name ? sentry.name.toUpperCase() : 'PATROL';
+          const labelX = sentry.fromX === undefined ? sentry.x : (sentry.fromX + sentry.toX) / 2;
+          const labelY = sentry.pattern === 'vertical' ? sentry.y - 22 : sentry.y - 22;
+          ctx.fillText(label, labelX, labelY);
           ctx.restore();
+        }
+      }
+
+      function drawLevelThreeMovingComponents(route) {
+        for (const component of levelThreeMovingComponents) {
+          const hit = route.blocker && route.blocker.target === component;
+          const thermalBarrier = component.pattern === 'thermal';
+          const fill = hit ? '#9c4137' : thermalBarrier ? state.temperaturePhase === 'expansion' ? '#d69a58' : '#9eb6b4' : '#8b6943';
+          ctx.save();
+          ctx.shadowColor = hit ? 'rgba(255, 73, 62, .75)' : 'rgba(30, 21, 15, .3)';
+          ctx.shadowBlur = hit ? 12 : 5;
+          if (thermalBarrier) {
+            roundedRect(component.x - 24, component.y - 10, 48, 20, 3, fill, '#e4cb98');
+            ctx.strokeStyle = 'rgba(63, 43, 29, .55)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(component.x - 15, component.y - 5); ctx.lineTo(component.x + 15, component.y - 5); ctx.moveTo(component.x - 15, component.y + 5); ctx.lineTo(component.x + 15, component.y + 5); ctx.stroke();
+          } else {
+            roundedRect(component.x - 27, component.y - 13, 54, 26, 5, fill, '#d6c18f');
+            ctx.strokeStyle = '#dccb9e'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(component.x - 18, component.y - 7); ctx.lineTo(component.x + 18, component.y - 7); ctx.moveTo(component.x - 18, component.y + 7); ctx.lineTo(component.x + 18, component.y + 7); ctx.stroke();
+          }
+          ctx.restore();
+          ctx.fillStyle = '#f0dfb8'; ctx.font = 'bold 9px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(thermalBarrier ? 'SHIFTING WOOD' : 'SLIDING BRIDGE', component.x, component.y - 17);
+          if (hit) {
+            ctx.strokeStyle = '#ff675f'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(component.x, component.y, component.radius + 5, 0, Math.PI * 2); ctx.stroke();
+          }
         }
       }
 
       function drawBenchObstacles(route) {
         for (const obstacle of getActiveObstacles()) {
-          if (obstacle.kind === 'source') continue;
+          if (obstacle.kind === 'source' || obstacle.kind === 'component') continue;
           const isHit = route.blocker && route.blocker.target === obstacle;
           ctx.save();
           if (obstacle.kind === 'clamp') {
@@ -1160,6 +1225,9 @@
           ctx.fillStyle = state.temperaturePhase === 'expansion' ? 'rgba(238, 139, 67, .045)' : 'rgba(88, 161, 185, .055)';
           ctx.fillRect(0, 0, world.width, world.height);
           drawLevelTwoBackground();
+        } else if (state.level === 3) {
+          ctx.fillStyle = state.temperaturePhase === 'expansion' ? 'rgba(238, 139, 67, .065)' : 'rgba(88, 161, 185, .075)';
+          ctx.fillRect(0, 0, world.width, world.height);
         }
         drawWindow();
         if (state.level === 3) drawLevelThreeBackground();
@@ -1171,6 +1239,7 @@
         drawRig(time, route);
         if (state.level !== 3) drawForegroundBench();
         drawBenchObstacles(route);
+        if (state.level === 3) drawLevelThreeMovingComponents(route);
         drawLaneReceivers(route, time);
         drawSentry(route);
         drawBlockedBeam(route);
@@ -1200,7 +1269,8 @@
         else if (state.solved) objectiveLabel.textContent = 'Safe corridor confirmed · soundboard resonating';
         else if (state.level === 3 && route.alreadyCleared) objectiveLabel.textContent = 'Passage cleared · select another prism point';
         else if (state.level === 3 && route.safe) objectiveLabel.textContent = `${route.corridor.name} aligned · press Space to confirm`;
-        else if (state.level === 3 && route.blocker) objectiveLabel.textContent = `${route.blocker.target.name} blocks the ${route.corridor.name}`;
+        else if (state.level === 3 && route.blocker) objectiveLabel.textContent = `${route.blocker.target.name} blocks the ${route.corridor.name} · wait for clearance`;
+        else if (state.level === 3 && route.baseAligned && !route.thermal.available) objectiveLabel.textContent = `${route.corridor.name} opens during ${route.thermal.phase} · wait for the temperature shift`;
         else if (state.level === 3) objectiveLabel.textContent = `Select a prism stalk and align the ${route.corridor.name}`;
         else if (route.safe) objectiveLabel.textContent = state.level === 2 ? `${route.corridor.name} clear · press Space to confirm` : 'Safe corridor found · press Space to confirm';
         else if (route.blocker && route.blocker.target.kind === 'sentry') objectiveLabel.textContent = `Sentry blocks ${route.blocker.target.lane || 'this route'} · wait for an opening`;
@@ -1210,7 +1280,7 @@
       }
 
       function updateTemperatureIndicator() {
-        const visible = state.level === 2 && state.screen === 'playing';
+        const visible = (state.level === 2 || state.level === 3) && state.screen === 'playing';
         temperatureIndicator.hidden = !visible;
         if (!visible) return;
         const expansion = state.temperaturePhase === 'expansion';
@@ -1220,6 +1290,7 @@
         temperatureLabel.textContent = expansion ? 'WARM · EXPANSION' : 'COOL · CONTRACTION';
         temperatureCountdown.textContent = `${seconds}S TO SHIFT`;
         temperatureFill.style.width = `${remaining / state.temperaturePhaseDuration * 100}%`;
+        temperatureTrack.setAttribute('aria-valuemax', String(state.temperaturePhaseDuration));
         temperatureTrack.setAttribute('aria-valuenow', String(seconds));
       }
 
@@ -1247,13 +1318,14 @@
         state.lastTime = time;
         updateTemperature(delta);
         if (state.screen === 'playing') {
-          for (const sentry of getActiveSentries()) {
-            sentry.x += sentry.direction * sentry.speed * delta;
-            if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
-              sentry.x = Math.max(sentry.fromX, Math.min(sentry.toX, sentry.x));
-              sentry.direction *= -1;
+          if (state.level === 3) updateLevelThreeHazards(delta);
+          else for (const sentry of getActiveSentries()) {
+              sentry.x += sentry.direction * sentry.speed * delta;
+              if (sentry.x >= sentry.toX || sentry.x <= sentry.fromX) {
+                sentry.x = Math.max(sentry.fromX, Math.min(sentry.toX, sentry.x));
+                sentry.direction *= -1;
+              }
             }
-          }
         }
         const route = getBeamRoute();
         state.currentRoute = route;
@@ -1261,7 +1333,7 @@
         if (route.safe && !state.wasRouteSafe) state.notificationUntil = time + 1900;
         state.wasRouteSafe = route.safe;
         routeNotice.hidden = state.screen !== 'playing' || time >= state.notificationUntil;
-        if (state.screen === 'playing' && route.blocker && route.blocker.target.kind === 'sentry') failLevel();
+        if (state.screen === 'playing' && state.level !== 3 && route.blocker && route.blocker.target.kind === 'sentry') failLevel();
         ctx.clearRect(0, 0, world.width, world.height);
         drawWorkshop(time, route);
         updateObjective(route);
@@ -1269,12 +1341,73 @@
       }
 
       function updateTemperature(delta) {
-        if (state.screen !== 'playing' || state.level !== 2) return;
+        if (state.screen !== 'playing') return;
+        if (state.level === 3) {
+          state.temperatureElapsed += delta;
+          if (state.temperatureElapsed >= state.temperaturePhaseDuration) {
+            state.temperatureElapsed -= state.temperaturePhaseDuration;
+            state.temperatureScheduleIndex = (state.temperatureScheduleIndex + 1) % levelThreeTemperatureSchedule.length;
+            const nextPhase = levelThreeTemperatureSchedule[state.temperatureScheduleIndex];
+            state.temperaturePhase = nextPhase.phase;
+            state.temperaturePhaseDuration = nextPhase.duration;
+          }
+          return;
+        }
+        if (state.level !== 2) return;
         state.temperatureElapsed += delta;
         if (state.temperatureElapsed >= state.temperaturePhaseDuration) {
           state.temperatureElapsed -= state.temperaturePhaseDuration;
           state.temperaturePhase = state.temperaturePhase === 'expansion' ? 'contraction' : 'expansion';
         }
+      }
+
+      function updateLevelThreeHazards(delta) {
+        for (const sentry of levelThreeSentries) {
+          if (sentry.pattern === 'vertical') {
+            sentry.y += sentry.direction * sentry.speed * delta;
+            if (sentry.y >= sentry.max || sentry.y <= sentry.min) {
+              sentry.y = Math.max(sentry.min, Math.min(sentry.max, sentry.y));
+              sentry.direction *= -1;
+            }
+          } else if (sentry.pattern === 'horizontal') {
+            sentry.x += sentry.direction * sentry.speed * delta;
+            if (sentry.x >= sentry.max || sentry.x <= sentry.min) {
+              sentry.x = Math.max(sentry.min, Math.min(sentry.max, sentry.x));
+              sentry.direction *= -1;
+            }
+          } else {
+            sentry.progress += sentry.direction * sentry.speed * delta;
+            if (sentry.progress >= 1 || sentry.progress <= 0) {
+              sentry.progress = Math.max(0, Math.min(1, sentry.progress));
+              sentry.direction *= -1;
+            }
+            sentry.x = 560 + sentry.progress * 80;
+            sentry.y = 560 + sentry.progress * 80;
+          }
+        }
+
+
+        for (const component of levelThreeMovingComponents) {
+          if (component.pattern === 'thermal') {
+            component.y = state.temperaturePhase === 'expansion' ? 330 : 360;
+            continue;
+          }
+          component.y += component.direction * component.speed * delta;
+          if (component.y >= component.max || component.y <= component.min) {
+            component.y = Math.max(component.min, Math.min(component.max, component.y));
+            component.direction *= -1;
+          }
+        }
+      }
+
+      function resetLevelThreeHazards() {
+        const [vertical, horizontal, diagonal] = levelThreeSentries;
+        vertical.x = 840; vertical.y = vertical.min; vertical.direction = 1;
+        horizontal.x = horizontal.min; horizontal.y = 600; horizontal.direction = 1;
+        diagonal.progress = 0; diagonal.x = 560; diagonal.y = 560; diagonal.direction = 1;
+        const [carriage, thermalBarrier] = levelThreeMovingComponents;
+        carriage.x = 800; carriage.y = carriage.min; carriage.direction = 1;
+        thermalBarrier.x = 840; thermalBarrier.y = 330;
       }
 
       function rotate(direction) {
@@ -1382,6 +1515,8 @@
         state.notificationUntil = 0;
         state.temperaturePhase = 'expansion';
         state.temperatureElapsed = 0;
+        state.temperaturePhaseDuration = 10;
+        state.temperatureScheduleIndex = 0;
         routeNotice.hidden = true;
         for (const sentry of levelTwoSentries) {
           sentry.x = sentry.toX;
@@ -1410,6 +1545,11 @@
         state.selected = false;
         state.wasRouteSafe = false;
         state.notificationUntil = 0;
+        state.temperaturePhase = 'expansion';
+        state.temperatureElapsed = 0;
+        state.temperatureScheduleIndex = 0;
+        state.temperaturePhaseDuration = levelThreeTemperatureSchedule[0].duration;
+        resetLevelThreeHazards();
         routeNotice.hidden = true;
         endScreen.hidden = true;
         levelTwoIntro.hidden = true;
@@ -1445,6 +1585,9 @@
         state.notificationUntil = 0;
         state.temperaturePhase = 'expansion';
         state.temperatureElapsed = 0;
+        state.temperatureScheduleIndex = 0;
+        state.temperaturePhaseDuration = level === 3 ? levelThreeTemperatureSchedule[0].duration : 10;
+        if (level === 3) resetLevelThreeHazards();
         levelTwoIntro.hidden = true;
         for (const sentry of [...levelOneSentries, ...levelTwoSentries]) {
           sentry.x = sentry.toX;
