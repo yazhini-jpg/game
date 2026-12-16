@@ -1752,6 +1752,10 @@
       }
 
       function drawRig(time, route) {
+        if (getNetworkConfig()) {
+          drawLevelFourBeam(route);
+          return;
+        }
         ctx.save();
         ctx.shadowColor = 'rgba(30, 21, 15, .3)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
         roundedRect(425, 443, 350, 31, 6, '#593b27');
@@ -1766,11 +1770,6 @@
         if (state.level === 3) {
           ctx.restore();
           drawLevelThreeBeam(route);
-          return;
-        }
-        if (getNetworkConfig()) {
-          ctx.restore();
-          drawLevelFourBeam(route);
           return;
         }
         if (state.level === 2) ctx.scale(state.temperaturePhase === 'expansion' ? 1.025 : .985, state.temperaturePhase === 'expansion' ? 1.025 : .985);
@@ -2191,7 +2190,7 @@
         progressFill.style.width = `${progress}%`;
         progressTrack.setAttribute('aria-valuenow', String(progress));
         progressTrack.setAttribute('aria-label', `Level ${state.level} progress`);
-        progressLabel.textContent = isNetwork ? `${state.screen === 'complete' ? totalNetwork : completedNetwork}/${totalNetwork} ROUTES` : state.level === 3 ? `${state.screen === 'complete' ? 3 : completedRoutes}/3 PASSAGES` : state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
+        progressLabel.textContent = isNetwork ? `${state.screen === 'complete' ? totalNetwork : completedNetwork}/${totalNetwork} ROUTES · ${Math.round(progress)}%` : state.level === 3 ? `${state.screen === 'complete' ? 3 : completedRoutes}/3 PASSAGES` : state.level === 2 ? `${state.screen === 'complete' ? 2 : state.corridorIndex}/2 LANES${route.safe && state.screen === 'playing' ? ' · CLEAR' : ''}` : `${progress}% · ${progress === 100 ? 'COMPLETE' : 'ROUTE'}`;
         updateTargetIndicators(route);
         if (state.screen === 'complete') objectiveLabel.textContent = 'Objective complete';
         else if (state.screen === 'failed') objectiveLabel.textContent = state.levelFourFailureReason === 'tension' ? 'Dissonance overload · restart to try again' : 'Beam hit the sentry · restart to try again';
@@ -2652,6 +2651,7 @@
 
       function showCampaignComplete() {
         state.screen = 'campaign-complete';
+        shell.classList.remove('is-playing');
         endScreen.hidden = true;
         campaignComplete.hidden = false;
         statusLabel.textContent = 'Grand Workshop Harmonized · All 5 Levels Complete';
@@ -2661,7 +2661,7 @@
       function showLevelTwoIntro() {
         state.screen = 'level2-intro';
         state.level = 2;
-        shell.classList.remove('is-level-4', 'is-level-5');
+        shell.classList.remove('is-playing', 'is-level-4', 'is-level-5');
         state.corridorIndex = 0;
         state.orientation = 2;
         state.angle = Math.PI / 2;
@@ -2691,7 +2691,7 @@
       function showLevelThreeIntro() {
         state.screen = 'level3-intro';
         state.level = 3;
-        shell.classList.remove('is-level-4', 'is-level-5');
+        shell.classList.remove('is-playing', 'is-level-4', 'is-level-5');
         state.corridorIndex = 0;
         state.activeStationIndex = 0;
         state.completedCorridors = [false, false, false];
@@ -2722,8 +2722,8 @@
       function showLevelFourIntro() {
         state.screen = 'level4-intro';
         state.level = 4;
+        shell.classList.remove('is-playing', 'is-level-5');
         shell.classList.add('is-level-4');
-        shell.classList.remove('is-level-5');
         resetLevelFourState(4);
         state.solved = false;
         state.temperaturePhase = 'expansion';
@@ -2744,7 +2744,7 @@
       function showLevelFiveIntro() {
         state.screen = 'level5-intro';
         state.level = 5;
-        shell.classList.remove('is-level-4');
+        shell.classList.remove('is-playing', 'is-level-4');
         shell.classList.add('is-level-5');
         resetLevelFourState(5);
         state.solved = false;
