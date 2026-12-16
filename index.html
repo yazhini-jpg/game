@@ -22,7 +22,7 @@
     body {
       min-height: 100vh;
       margin: 0;
-      padding: clamp(14px, 3vw, 34px);
+      padding: clamp(8px, 1.8vw, 20px);
       display: grid;
       place-items: center;
       color: var(--ink);
@@ -33,7 +33,7 @@
     }
 
     .game-shell {
-      width: min(1120px, 100%);
+      width: min(1120px, 100%, max(320px, calc((100vh - 145px) * 1.6667)));
       overflow: hidden;
       border: 1px solid var(--line);
       background: #193832;
@@ -45,7 +45,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 14px 20px;
+      padding: 12px 20px;
     }
 
     .masthead { border-bottom: 1px solid var(--line); }
@@ -228,6 +228,7 @@
       .brand { gap: 7px; }
       .brand-name, .status { font-size: 9px; }
       .hud { top: 8px; left: 8px; gap: 7px 9px; padding: 7px 8px; }
+      .is-level-4 .hud, .is-level-5 .hud { top: 6px; left: 6px; gap: 3px 5px; max-width: calc(100% - 12px); padding: 4px 6px; font-size: 8px; }
       .title-copy { margin-left: 4px; }
       .end-copy { margin-left: 4px; }
       .level-two-intro-screen { padding: 12px; }
@@ -345,7 +346,7 @@
       <div class="route-notice" id="routeNotice" role="status" aria-live="polite" hidden>Safe corridor identified</div>
       <div class="title-screen" id="titleScreen">
         <div class="title-copy">
-          <p class="eyebrow">A small workshop puzzle</p>
+          <p class="eyebrow">LEVEL 01 · ACOUSTIC WORKSHOP INTRODUCTION</p>
           <h1>G1419:<br>Luthier Periscope</h1>
           <p class="subtitle">Watch the patrol. Turn the prism and guide the beam through the marked safe corridor.</p>
           <button class="start-button" id="startButton" type="button">Start Game <span aria-hidden="true">&#8594;</span></button>
@@ -411,7 +412,7 @@
         <div class="title-copy">
           <p class="eyebrow">G1419 · GRAND WORKSHOP HARMONIZED</p>
           <h1>All five levels<br>calibrated.</h1>
-          <p class="subtitle">You mastered every prism stalk, acoustic string bank, thermal timber shift, moving damper, and sentry patrol across the Grand Luthier workshop.</p>
+          <p class="subtitle">You mastered every prism stalk, acoustic string bank, thermal timber shift, moving damper, Central Master Sentry patrol, and Grand Resonator across the complete G1419 Luthier workshop.</p>
           <div class="intro-actions">
             <button class="start-button" id="playCampaignAgain" type="button">Play Again (Level 1) <span aria-hidden="true">&#8594;</span></button>
             <button class="end-button secondary" id="replayLevelFour" type="button">Replay Level 5</button>
@@ -424,6 +425,7 @@
       <div class="aim-buttons" aria-label="Aim controls">
         <button class="aim-button" id="turnLeft" type="button" aria-label="Turn prism left" title="Turn left">&#8592;</button>
         <button class="aim-button" id="turnRight" type="button" aria-label="Turn prism right" title="Turn right">&#8594;</button>
+        <button class="aim-button" id="confirmFooterButton" type="button" aria-label="Confirm beam alignment" title="Confirm alignment (Space)">&#10003;</button>
         <button class="aim-button" id="restartFooterButton" type="button" aria-label="Restart current level" title="Restart level (R)">&#8634;</button>
       </div>
     </footer>
@@ -3279,6 +3281,7 @@
       replayLevelFourButton.addEventListener('click', () => startLevel(5));
       document.getElementById('turnLeft').addEventListener('click', () => rotate(-1));
       document.getElementById('turnRight').addEventListener('click', () => rotate(1));
+      document.getElementById('confirmFooterButton').addEventListener('click', () => confirmOrientation());
 
       window.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && state.screen === 'title') { startLevel(1); return; }
